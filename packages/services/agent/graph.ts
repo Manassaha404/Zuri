@@ -68,22 +68,23 @@ const mainAgentGraph = new StateGraph(MessagesState)
   .addNode("decide_rag", decideRag)
   .addEdge(START, "generate_title")
   .addEdge(START, "decide_rag")
-  .addEdge("decide_rag", "selectTools")
+  .addEdge(START, "selectTools")
+  .addEdge(START, "generate_memories")
+  .addEdge("generate_memories", END)
   .addEdge("generate_title", END)
+  .addEdge("decide_rag", "llm_call")
   .addConditionalEdges("selectTools", afterSelect, ["connect", "llm_call"])
   .addEdge("connect", "wait_connection")
   .addConditionalEdges("wait_connection", afterConnect, ["llm_call", END])
   .addConditionalEdges("llm_call", afterLlm, [
     "riskCheck",
     "generate_summary",
-    "generate_memories",
     END,
   ])
   .addConditionalEdges("riskCheck", afterRisk, ["approve", "tools"])
   .addEdge("approve", "tools")
   .addEdge("tools", "llm_call")
-  .addEdge("generate_summary", END)
-  .addEdge("generate_memories", END);
+  .addEdge("generate_summary", END);
 
 export const Agent = mainAgentGraph.compile({
   checkpointer: checkPointer,

@@ -37,7 +37,9 @@ export const webSearchTool = new DynamicStructuredTool({
       .max(10)
       .optional()
       .default(5)
-      .describe("Maximum number of search results to return (1-10, default 5)."),
+      .describe(
+        "Maximum number of search results to return (1-10, default 5).",
+      ),
     timeRange: z
       .enum(["day", "week", "month", "year"])
       .optional()

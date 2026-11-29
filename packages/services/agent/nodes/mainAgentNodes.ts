@@ -312,7 +312,12 @@ export const llmCall: GraphNode<typeof MessagesState> = async (
       ? [...new Set([...state.activeTools, "INSPECT_TOOL_ARTIFACT"])]
       : [];
     const externalTools = await resolveTools(userId, toolSlugs);
-    tools = [webSearchTool, ...liveMcpTools, ...mcpClientTools, ...externalTools];
+    tools = [
+      webSearchTool,
+      ...liveMcpTools,
+      ...mcpClientTools,
+      ...externalTools,
+    ];
   }
   const runnable = tools.length
     ? model.bindTools(tools, { parallel_tool_calls: true })
@@ -903,7 +908,12 @@ export const riskCheck: GraphNode<typeof MessagesState> = async (
     calls.map((c) => c.name),
   );
   const mcpTools = await getLiveMCPTools(conversationId, userId);
-  const tools = [webSearchTool, ...externalTools, ...mcpTools, ...mcpClientTools];
+  const tools = [
+    webSearchTool,
+    ...externalTools,
+    ...mcpTools,
+    ...mcpClientTools,
+  ];
   const descOf = (name: string) =>
     tools.find((t) => t.name === name)?.description ?? "";
 
@@ -1068,7 +1078,12 @@ export const toolsNode: GraphNode<typeof MessagesState> = async (
     ];
     const externalTools = await resolveTools(userId, neededSlugs);
     mcpTools = await getLiveMCPTools(conversationId, userId);
-    const tools = [webSearchTool, ...externalTools, ...mcpTools, ...mcpClientTools];
+    const tools = [
+      webSearchTool,
+      ...externalTools,
+      ...mcpTools,
+      ...mcpClientTools,
+    ];
     // ToolNode runs the tool calls of the last AI message in parallel with error isolation
     const onlyApproved = new AIMessage({
       content: last.content,
@@ -1182,7 +1197,7 @@ export const afterLlm = (s: typeof MessagesState.State) => {
     console.log("[memory] skipped: a tool call failed this turn");
     return END;
   }
-  return ["generate_summary", "generate_memories"];
+  return ["generate_summary"];
 };
 
 export const afterRisk = (s: typeof MessagesState.State) =>
