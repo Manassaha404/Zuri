@@ -12,15 +12,14 @@ import {
   refineDocs,
   stepBackQuery,
   afterEvaluator,
-  selectTools,
+  preFlight,
+  afterPreFlight,
   connect,
   waitConnection,
   afterConnect,
   riskCheck,
   approve,
   toolsNode,
-  decideRag,
-  afterSelect,
   afterLlm,
   afterRisk,
   checkIfFullFileContextNeeded,
@@ -57,7 +56,7 @@ export const ragAgent = graph.compile();
 const mainAgentGraph = new StateGraph(MessagesState)
   .addNode("llm_call", llmCall)
   .addNode("generate_summary", generateSummery)
-  .addNode("selectTools", selectTools)
+  .addNode("pre_flight", preFlight)
   .addNode("connect", connect)
   .addNode("wait_connection", waitConnection)
   .addNode("riskCheck", riskCheck)
@@ -65,15 +64,12 @@ const mainAgentGraph = new StateGraph(MessagesState)
   .addNode("tools", toolsNode)
   .addNode("generate_title", generateTitle)
   .addNode("generate_memories", generateLongTermMemory)
-  .addNode("decide_rag", decideRag)
   .addEdge(START, "generate_title")
-  .addEdge(START, "decide_rag")
-  .addEdge(START, "selectTools")
+  .addEdge(START, "pre_flight")
   .addEdge(START, "generate_memories")
   .addEdge("generate_memories", END)
   .addEdge("generate_title", END)
-  .addEdge("decide_rag", "llm_call")
-  .addConditionalEdges("selectTools", afterSelect, ["connect", "llm_call"])
+  .addConditionalEdges("pre_flight", afterPreFlight, ["connect", "llm_call"])
   .addEdge("connect", "wait_connection")
   .addConditionalEdges("wait_connection", afterConnect, ["llm_call", END])
   .addConditionalEdges("llm_call", afterLlm, [

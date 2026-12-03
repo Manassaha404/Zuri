@@ -36,6 +36,12 @@ export interface AvailableToolkitsResult {
   totalItems: number;
 }
 
+const TOOLKITS_MEM_CACHE_TTL_MS = 5 * 60 * 1000;
+const toolkitsMemCache = new Map<
+  string,
+  { value: AvailableToolkitsResult; expiresAt: number }
+>();
+
 export class ToolService {
   // Fetch available toolkits with Redis caching and pagination
   static async getAvailableToolkits(
@@ -55,11 +61,22 @@ export class ToolService {
       limit,
     ].join(":");
 
+    // Try reading cached list from in-memory cache first
+    const memCached = toolkitsMemCache.get(cacheKey);
+    if (memCached && memCached.expiresAt > Date.now()) {
+      return memCached.value;
+    }
+
     // Try reading cached list from Redis
     try {
       const cached = await redis.get(cacheKey);
       if (cached) {
-        return JSON.parse(cached) as AvailableToolkitsResult;
+        const parsed = JSON.parse(cached) as AvailableToolkitsResult;
+        toolkitsMemCache.set(cacheKey, {
+          value: parsed,
+          expiresAt: Date.now() + TOOLKITS_MEM_CACHE_TTL_MS,
+        });
+        return parsed;
       }
     } catch (err) {
       console.error("Redis read error in getAvailableToolkits:", err);
@@ -102,7 +119,11 @@ export class ToolService {
         totalItems: Number(response.total_items || items.length),
       };
 
-      // Save page list to Redis (24-hour expiration)
+      // Save page list to in-memory cache and Redis (24-hour expiration)
+      toolkitsMemCache.set(cacheKey, {
+        value: result,
+        expiresAt: Date.now() + TOOLKITS_MEM_CACHE_TTL_MS,
+      });
       try {
         await redis.set(cacheKey, JSON.stringify(result), "EX", 86400);
 

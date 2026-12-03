@@ -127,6 +127,34 @@ export const ragQueryGenerator = new ChatOpenAI({
   model: "gpt-5-nano",
 }).withStructuredOutput(ragQueryGenSchema);
 
+const PreFlightSchema = z.object({
+  isRagRequired: z
+    .boolean()
+    .describe(
+      "True if answering the user's message requires retrieving context from uploaded documents, videos, or specific knowledge base. False if no files exist in the conversation or for general conversation, chit-chat, or pure tool calls.",
+    ),
+  ragQuery: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "If isRagRequired is true, a clean search phrase (3-10 words) representing ONLY the substantive content or topic to look up in the documents/video, stripping away all external tool actions (e.g. 'save to drive', 'make a file', 'send an email') and formatting instructions. Null if isRagRequired is false.",
+    ),
+  toolkits: z
+    .array(z.string())
+    .describe(
+      "External third-party toolkits needed for this request. Empty array if none is needed.",
+    ),
+  toolQuery: z
+    .string()
+    .describe(
+      "Short search query describing the API action needed, phrased like a tool name/description. Example: 'list repositories for the authenticated user'. Empty string if no toolkit is needed.",
+    ),
+});
+export const preFlightRouter = new ChatOpenAI({
+  model: "gpt-5-nano",
+}).withStructuredOutput(PreFlightSchema);
+
 const checkFullFileContextSchema = z.object({
   isFullFileContextNeeded: z
     .boolean()

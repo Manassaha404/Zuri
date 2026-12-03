@@ -13,10 +13,8 @@ import {
   model,
   nanoModel,
   extractor,
-  router,
   riskJudge,
-  ragJudge,
-  ragQueryGenerator,
+  preFlightRouter,
 } from "../model";
 import {
   buildTool,
@@ -37,12 +35,36 @@ import { webSearchTool } from "../tools/webSearchTool";
 import { getLiveMCPTools, resolveMcpClient } from "../mcp";
 import { mcpTools as mcpClientTools } from "../tools/MCPTool";
 
-// Decide whether RAG is required based on file attachments or LLM evaluation
-export const decideRag: GraphNode<typeof MessagesState> = async (
+// How many semantic search results we take per toolkit
+const SEARCH_LIMIT_PER_TOOLKIT = 12;
+
+const SIMPLE_CHIT_CHAT_RE =
+  /^(hi+|hey+|hello+|yo+|sup|hola|namaste|good\s*(morning|afternoon|evening|night)|thanks?(\s+you)?|thank\s+you(\s+so\s+much)?|thx|ty|ok(ay)?|got\s+it|cool|nice|great|awesome|perfect|sure|yes|no|nope|yep|yeah|bye|goodbye|see\s+ya)[!.?\s]*$/i;
+
+function isSimpleConversationalQuery(
+  query: string,
+  supportedToolkits: string[],
+): boolean {
+  const trimmed = query.trim();
+  if (!trimmed) return true;
+  if (SIMPLE_CHIT_CHAT_RE.test(trimmed)) return true;
+
+  // Never skip if the query explicitly mentions any supported toolkit name
+  const lower = trimmed.toLowerCase();
+  if (supportedToolkits.some((slug) => lower.includes(slug))) {
+    return false;
+  }
+
+  return false;
+}
+
+// Merged pre-flight node: decides RAG requirement + selects external toolkits in a single fast step
+export const preFlight: GraphNode<typeof MessagesState> = async (
   state,
   config: LangGraphRunnableConfig,
 ) => {
   const conversationId = config.configurable?.thread_id;
+  const userId = config.configurable?.user_id ?? "anonymous";
   const lastHuman = lastOfType(state.messages, "human");
   const lastKwargs = (lastHuman as any)?.additional_kwargs;
   const query = lastHuman ? textOf(lastHuman.content) : "";
@@ -55,93 +77,178 @@ export const decideRag: GraphNode<typeof MessagesState> = async (
       lastKwargs.attachments.length > 0),
   );
 
-  // If a single query had files, RAG is mandatory
-  if (currentQueryHasFiles) {
-    if (conversationId) {
-      await redis
-        .set(`redis:agent:conversation_has_files:${conversationId}`, "1")
-        .catch(() => {});
-    }
-
-    let ragQuery =
-      query.trim() || "summarize document content and key takeaways";
-    try {
-      const summaryText = state.summery || "(none)";
-      const genRes = await ragQueryGenerator.invoke(
-        `User query: "${ragQuery}"
-Recent conversation summary: "${summaryText}"
-
-Task: Extract ONLY the substantive topic or question to look up in the attached document or video.
-Rules:
-- Eliminate all external tool actions (e.g. "make a text file in my drive", "save to drive", "send an email", "create a notion page").
-- Eliminate all output formatting instructions (e.g. "as a JSON tree", "create a text file outline").
-- Eliminate conversational filler (e.g. "can you please").
-- Return a concise search query (under 10 words) focused strictly on the information to find in the document/transcript (e.g. "detailed key topics inside this video").`,
-      );
-      if (genRes?.ragQuery?.trim()) {
-        ragQuery = genRes.ragQuery.trim();
-      }
-    } catch (err) {
-      console.error(
-        "[decideRag] error generating rag query for uploaded file:",
-        err,
-      );
-    }
-
-    return { isRagRequired: true, ragQuery };
-  }
-
   // Check if historical messages in this conversation contained files
-  const messagesHaveFiles = state.messages.some((m) => {
-    const kwargs = (m as any)?.additional_kwargs;
-    if (!kwargs) return false;
-    const hasUrls =
-      Array.isArray(kwargs.fileUrls) && kwargs.fileUrls.length > 0;
-    const hasAttachments =
-      Array.isArray(kwargs.attachments) && kwargs.attachments.length > 0;
-    return hasUrls || hasAttachments;
-  });
+  const messagesHaveFiles =
+    currentQueryHasFiles ||
+    state.messages.some((m) => {
+      const kwargs = (m as any)?.additional_kwargs;
+      if (!kwargs) return false;
+      const hasUrls =
+        Array.isArray(kwargs.fileUrls) && kwargs.fileUrls.length > 0;
+      const hasAttachments =
+        Array.isArray(kwargs.attachments) && kwargs.attachments.length > 0;
+      return hasUrls || hasAttachments;
+    });
 
-  // Check Redis cache for conversation files presence
-  let redisHasFiles = false;
-  if (conversationId) {
-    try {
-      const cached = await redis.get(
-        `redis:agent:conversation_has_files:${conversationId}`,
-      );
-      redisHasFiles = cached === "1";
-    } catch (err) {
-      console.error(
-        "[decideRag] error checking redis for conversation files:",
-        err,
-      );
-    }
+  // Fetch toolkits, connected accounts, and Redis file flag in parallel
+  const [toolkitsResult, userConnectedAccounts, cachedHasFiles] =
+    await Promise.all([
+      ToolService.getAvailableToolkits(),
+      ToolService.getUserConnectedAccounts(userId),
+      !messagesHaveFiles && conversationId
+        ? redis
+            .get(`redis:agent:conversation_has_files:${conversationId}`)
+            .catch((err) => {
+              console.error(
+                "[preFlight] error checking redis for conversation files:",
+                err,
+              );
+              return null;
+            })
+        : Promise.resolve(null),
+      currentQueryHasFiles && conversationId
+        ? redis
+            .set(`redis:agent:conversation_has_files:${conversationId}`, "1")
+            .catch(() => {})
+        : Promise.resolve(null),
+    ]);
+
+  const conversationHadFiles = messagesHaveFiles || cachedHasFiles === "1";
+
+  const SUPPORTED_TOOLKITS = toolkitsResult.items.map((t) =>
+    t.slug.toLowerCase(),
+  );
+  const owned = userConnectedAccounts
+    .filter((acc) => acc.status === "ACTIVE")
+    .map((acc) => acc.toolkitSlug.toLowerCase());
+
+  // Fast path: skip the pre-flight LLM call entirely for simple chit-chat / empty queries with no files
+  if (
+    !conversationHadFiles &&
+    isSimpleConversationalQuery(query, SUPPORTED_TOOLKITS)
+  ) {
+    return {
+      isRagRequired: false,
+      ragQuery: null,
+      activeTools: [],
+      missingToolkits: [],
+    };
   }
 
-  const conversationHadFiles = messagesHaveFiles || redisHasFiles;
+  // Single combined LLM call for RAG decision + external toolkit routing
+  const effectiveQuery =
+    query.trim() ||
+    (currentQueryHasFiles
+      ? "summarize document content and key takeaways"
+      : "");
 
-  // If the conversation never had files, skip ragJudge entirely
-  if (!conversationHadFiles) {
-    return { isRagRequired: false, ragQuery: null };
-  }
-
-  // If the conversation had files, evaluate with ragJudge if this query requires searching them
-  if (!query.trim()) {
-    return { isRagRequired: false, ragQuery: null };
-  }
+  let isRagRequired = currentQueryHasFiles;
+  let ragQuery: string | null = currentQueryHasFiles ? effectiveQuery : null;
+  let wanted: string[] = [];
+  let toolQuery = "";
 
   try {
     const summaryText = state.summery || "(none)";
-    const decision = await ragJudge.invoke(
-      `User query: "${query}"\nRecent conversation summary: "${summaryText}"\nDoes answering this message require searching uploaded files/documents or knowledge base? If so, generate an optimized ragQuery containing ONLY the substantive topic to look up, eliminating all external tool actions (e.g. save to drive, send email) and formatting instructions.`,
+    const route = await preFlightRouter.invoke(
+      `Conversation has uploaded files/documents: ${conversationHadFiles ? "yes" : "no"}
+Current message attached new files: ${currentQueryHasFiles ? "yes" : "no"}
+User connected toolkits: ${owned.length ? owned.join(", ") : "(none)"}
+Supported toolkits: ${SUPPORTED_TOOLKITS.join(", ")}
+Recent conversation summary: ${summaryText}
+User message: ${effectiveQuery}
+
+Task 1 — RAG Decision:
+- If "Current message attached new files" is yes, isRagRequired MUST be true.
+- If "Conversation has uploaded files/documents" is no, isRagRequired MUST be false and ragQuery MUST be null.
+- Otherwise, set isRagRequired=true if answering requires searching the uploaded files/documents or transcript.
+- When isRagRequired is true, set ragQuery to a concise search phrase (under 10 words) with ONLY the substantive topic to look up, stripping all external tool actions (e.g. "save to drive", "send an email") and formatting instructions.
+
+Task 2 — External Toolkit Selection:
+1. Prioritize user connected toolkits: select from "User connected toolkits" first if they can satisfy the request.
+2. Unconnected toolkits constraint: Do NOT select an unconnected toolkit from "Supported toolkits" unless it is strictly essential or the user explicitly specified that service in their query.
+3. Video Q&A exception: Do NOT select the "youtube" toolkit for discussing, summarizing, or answering questions about videos/transcripts (handled by built-in RAG). Only select "youtube" for account management (upload, playlists, like/comment).
+4. Built-in MCP domains exception: We have dedicated built-in tools for notes, habits, personal expenses/debt ledger, deadlines, meetings, project boards, tasks/subtasks, contacts, and fitness/nutrition (notes_*, habits_*, expenses_*, deadlines_*, meetings_*, projects_*, tasks_*, contacts_*, fitness_*). Do NOT select any external toolkit for those unless the user explicitly named an external third-party service.
+5. Return an empty toolkits array for general queries, chit-chat, RAG inquiries, or built-in domain tasks needing no external tool.
+6. Set toolQuery to a short tool-oriented search phrase (e.g. "send an email", "list repositories for authenticated user"), or empty string if no toolkit is needed.`,
     );
-    const isRagRequired = Boolean(decision.isRagRequired);
-    const ragQuery = isRagRequired ? decision.ragQuery?.trim() || query : null;
-    return { isRagRequired, ragQuery };
+
+    isRagRequired = currentQueryHasFiles ? true : Boolean(route.isRagRequired);
+    ragQuery = isRagRequired ? route.ragQuery?.trim() || effectiveQuery : null;
+    wanted = (route.toolkits ?? [])
+      .map((t) => t.toLowerCase())
+      .filter((t) => SUPPORTED_TOOLKITS.includes(t));
+    toolQuery = route.toolQuery?.trim() || "";
   } catch (err) {
-    console.error("[ragJudge] error evaluating rag requirement:", err);
-    return { isRagRequired: false, ragQuery: null };
+    console.error("[preFlight] error running preFlightRouter:", err);
   }
+
+  if (!wanted.length) {
+    return {
+      isRagRequired,
+      ragQuery,
+      activeTools: [],
+      missingToolkits: [],
+    };
+  }
+
+  // Split into connected vs missing toolkits
+  const missing = wanted.filter((t) => !owned.includes(t));
+  const available = wanted.filter((t) => owned.includes(t));
+
+  // Semantic search for tools only inside connected toolkits
+  await Promise.all(available.map((t) => ToolService.ensureCatalog(t)));
+  const searchQuery = toolQuery || query;
+  const perToolkit = await Promise.all(
+    available.map(async (toolkit) => {
+      const hits = await store.search([`tool-catalog-${toolkit}`], {
+        query: searchQuery,
+        filter: { toolkit },
+        limit: SEARCH_LIMIT_PER_TOOLKIT,
+      });
+      let searched = hits.map((h: any) => h.key as string);
+      if (!searched.length) {
+        try {
+          const raw = await composio.tools.getRawComposioTools({
+            toolkits: [toolkit],
+            limit: 1000,
+          });
+          const existing = await store
+            .search([`tool-catalog-${toolkit}`], { limit: 1 })
+            .catch(() => []);
+          if (!existing.length) {
+            await ToolService.syncCatalog(toolkit, raw);
+            const freshHits = await store
+              .search([`tool-catalog-${toolkit}`], {
+                query: searchQuery,
+                filter: { toolkit },
+                limit: SEARCH_LIMIT_PER_TOOLKIT,
+              })
+              .catch(() => []);
+            searched = freshHits.map((h: any) => h.key as string);
+          }
+          if (!searched.length) {
+            searched = raw.map((t: any) => t.slug);
+          }
+        } catch {}
+      }
+      return { toolkit, searched };
+    }),
+  );
+
+  const activeTools = [...new Set(perToolkit.flatMap((r) => r.searched))];
+  return {
+    isRagRequired,
+    ragQuery,
+    activeTools,
+    missingToolkits: missing,
+  };
+};
+
+export const afterPreFlight: ConditionalEdgeRouter<{
+  InputSchema: typeof MessagesState;
+  nodes: "connect" | "llm_call";
+}> = (state) => {
+  return state.missingToolkits.length ? "connect" : "llm_call";
 };
 
 // Ensure all assistant messages with tool_calls have matching tool messages to satisfy model API invariants
@@ -201,7 +308,66 @@ export const llmCall: GraphNode<typeof MessagesState> = async (
 ) => {
   const userId = config.configurable?.user_id ?? "anonymous";
   const conversationId = config.configurable?.thread_id ?? null;
-  let trimmed = await trimmer.invoke(state.messages);
+  const lastHuman = lastOfType(state.messages, "human");
+  const query = lastHuman ? textOf(lastHuman.content) : "";
+
+  const lastMsg = state.messages.at(-1) as any;
+  const isAfterToolTurn =
+    lastMsg instanceof ToolMessage ||
+    lastMsg?._getType?.() === "tool" ||
+    lastMsg?.type === "tool" ||
+    Boolean(lastMsg?.tool_call_id);
+  const lastAi = lastOfType(state.messages, "ai") as AIMessage | undefined;
+  const lastAiToolCallIds = (lastAi?.tool_calls ?? [])
+    .map((c) => c.id)
+    .filter((id): id is string => Boolean(id));
+  const allLastToolsDenied =
+    isAfterToolTurn &&
+    lastAiToolCallIds.length > 0 &&
+    state.denied.length > 0 &&
+    lastAiToolCallIds.every((id) => state.denied.includes(id));
+
+  const toolSlugs = state.activeTools.length
+    ? [...new Set([...state.activeTools, "INSPECT_TOOL_ARTIFACT"])]
+    : [];
+
+  const lastKwargs = (lastHuman as any)?.additional_kwargs;
+  const currentFileUrls: string[] = Array.isArray(lastKwargs?.fileUrls)
+    ? lastKwargs.fileUrls
+    : [];
+  const effectiveRagQuery = state.ragQuery?.trim() || query;
+  const namespace = ["memories", userId];
+
+  // Run independent context & tool resolution tasks concurrently
+  const [
+    trimmedRaw,
+    hits,
+    userAccounts,
+    ragResult,
+    liveMcpTools,
+    externalTools,
+  ] = await Promise.all([
+    trimmer.invoke(state.messages),
+    lastHuman && config.store
+      ? config.store.search(namespace, { query, limit: 3 })
+      : Promise.resolve([]),
+    ToolService.getUserConnectedAccounts(userId),
+    state.isRagRequired
+      ? ragAgent.invoke({
+          query: effectiveRagQuery,
+          conversationId,
+          currentFileUrls,
+        })
+      : Promise.resolve(null),
+    !allLastToolsDenied
+      ? getLiveMCPTools(conversationId, userId)
+      : Promise.resolve([] as StructuredToolInterface[]),
+    !allLastToolsDenied && toolSlugs.length
+      ? resolveTools(userId, toolSlugs)
+      : Promise.resolve([] as StructuredToolInterface[]),
+  ]);
+
+  let trimmed = trimmedRaw;
   // Ensure message history is never empty if original messages existed
   if (!trimmed.length && state.messages.length) {
     const lastHumanMsg = lastOfType(state.messages, "human");
@@ -210,17 +376,6 @@ export const llmCall: GraphNode<typeof MessagesState> = async (
       : [state.messages[state.messages.length - 1]];
   }
   trimmed = sanitizeMessageHistory(trimmed);
-  const lastHuman = lastOfType(state.messages, "human");
-  const query = lastHuman ? textOf(lastHuman.content) : "";
-
-  // symmetric search in long term memory store
-  const namespace = ["memories", userId];
-  const hits = lastHuman
-    ? await config.store?.search(namespace, {
-        query,
-        limit: 3,
-      })
-    : [];
 
   const memoriesText = hits?.length
     ? hits.map((h) => `- ${h.value.text}`).join("\n")
@@ -228,8 +383,6 @@ export const llmCall: GraphNode<typeof MessagesState> = async (
   const summaryText = state.summery || "No summary yet.";
   const currentDate = new Date().toISOString().slice(0, 10);
 
-  // Fetch connected third-party accounts to provide verified identity context to the LLM
-  const userAccounts = await ToolService.getUserConnectedAccounts(userId);
   const activeAccounts = userAccounts.filter((a) => a.status === "ACTIVE");
   const connectedAccountsText = activeAccounts.length
     ? activeAccounts
@@ -247,22 +400,8 @@ export const llmCall: GraphNode<typeof MessagesState> = async (
 
   let promptValue;
   if (state.isRagRequired) {
-    const lastHuman = lastOfType(state.messages, "human");
-    const lastKwargs = (lastHuman as any)?.additional_kwargs;
-    const currentFileUrls: string[] = Array.isArray(lastKwargs?.fileUrls)
-      ? lastKwargs.fileUrls
-      : [];
-
-    const effectiveRagQuery = state.ragQuery?.trim() || query;
-
-    // Call RAG agent to retrieve context with active file scoping and specialized RAG query
-    const result = await ragAgent.invoke({
-      query: effectiveRagQuery,
-      conversationId,
-      currentFileUrls,
-    });
     const ragAnswer =
-      result?.answer || "No relevant information found in the documents.";
+      ragResult?.answer || "No relevant information found in the documents.";
 
     promptValue = await RagFinalResponsePrompt.invoke({
       date: currentDate,
@@ -286,39 +425,10 @@ export const llmCall: GraphNode<typeof MessagesState> = async (
     });
   }
 
-  const lastMsg = state.messages.at(-1) as any;
-  const isAfterToolTurn =
-    lastMsg instanceof ToolMessage ||
-    lastMsg?._getType?.() === "tool" ||
-    lastMsg?.type === "tool" ||
-    Boolean(lastMsg?.tool_call_id);
-  const lastAi = lastOfType(state.messages, "ai") as AIMessage | undefined;
-  const lastAiToolCallIds = (lastAi?.tool_calls ?? [])
-    .map((c) => c.id)
-    .filter((id): id is string => Boolean(id));
-  const allLastToolsDenied =
-    isAfterToolTurn &&
-    lastAiToolCallIds.length > 0 &&
-    state.denied.length > 0 &&
-    lastAiToolCallIds.every((id) => state.denied.includes(id));
-
   // Do not bind tools if the user denied every tool call in this turn so the LLM cannot retry with another tool
-  let tools: StructuredToolInterface[] = [];
-  if (!allLastToolsDenied) {
-    // Fetch live MCP server tools (notes_*, etc.) so the LLM can call them directly by name
-    const liveMcpTools = await getLiveMCPTools(conversationId, userId);
-
-    const toolSlugs = state.activeTools.length
-      ? [...new Set([...state.activeTools, "INSPECT_TOOL_ARTIFACT"])]
-      : [];
-    const externalTools = await resolveTools(userId, toolSlugs);
-    tools = [
-      webSearchTool,
-      ...liveMcpTools,
-      ...mcpClientTools,
-      ...externalTools,
-    ];
-  }
+  const tools: StructuredToolInterface[] = allLastToolsDenied
+    ? []
+    : [webSearchTool, ...liveMcpTools, ...mcpClientTools, ...externalTools];
   const runnable = tools.length
     ? model.bindTools(tools, { parallel_tool_calls: true })
     : model;
@@ -494,101 +604,6 @@ Rules:
     console.log("[memory] ops:", result.operations);
   }
   return {};
-};
-
-// how many semantic search results we take per toolkit
-const SEARCH_LIMIT_PER_TOOLKIT = 12;
-export const selectTools: GraphNode<typeof MessagesState> = async (
-  state,
-  config: LangGraphRunnableConfig,
-) => {
-  const toolkitsResult = await ToolService.getAvailableToolkits();
-  const SUPPORTED_TOOLKITS = toolkitsResult.items.map((t) =>
-    t.slug.toLowerCase(),
-  );
-  const userId = config.configurable?.user_id ?? "anonymous";
-  const query = textOf(lastOfType(state.messages, "human")?.content);
-  const userConnectedAccounts =
-    await ToolService.getUserConnectedAccounts(userId);
-  const owned = userConnectedAccounts
-    .filter((acc) => acc.status === "ACTIVE")
-    .map((acc) => acc.toolkitSlug.toLowerCase());
-  const userConnectedToolkits = owned;
-
-  // which toolkits does this message need?
-  // router also give short tool search query, better for semantic search than raw user message
-  const route = await router.invoke(
-    `User connected toolkits: ${userConnectedToolkits.length ? userConnectedToolkits.join(", ") : "(none)"}
-Supported toolkits: ${SUPPORTED_TOOLKITS.join(", ")}
-Recent conversation summary: ${state.summery || "(none)"}
-User message: ${query}
-
-Rules for selecting toolkits:
-1. Prioritize user connected toolkits: Always select from "User connected toolkits" first if they can satisfy the request.
-2. Unconnected toolkits constraint: Do NOT select an unconnected toolkit from "Supported toolkits" unless it is strictly essential (the task is impossible to execute without it) or the user explicitly specified that service in their query.
-3. YouTube video Q&A exception: We have a dedicated built-in transcript RAG system for discussing, summarizing, or answering questions about YouTube videos and links. Do NOT select the "youtube" toolkit for talking about or asking questions on YouTube videos. Only select "youtube" if the user explicitly asks to manage their YouTube account (e.g. upload videos, manage playlists, like/comment).
-4. Notes, Habits, Expenses, Deadlines, Meetings, Projects, Tasks, Contacts and Fitness exception: We have dedicated built-in notes, habit tracking, personal expense/debt ledger, deadline tracking, meetings tracking, Kanban project boards, tasks/subtasks, shared contacts directory, and fitness/nutrition tracking systems via internal MCP tools (notes_*, habits_*, expenses_*, deadlines_*, meetings_*, projects_*, tasks_*, contacts_*, and fitness_*). Do NOT select any external toolkit for note-taking, notebook tasks, pages, chapters, habits, routines, streak tracking, check-ins, expenses, transactions, budgets, debt ledger, bill splitting, accounts, deadlines, reminders, countdowns, commitments, meetings, agendas, meeting notes, action items, Kanban boards, columns, cards, sprints, milestones, tasks, subtasks, contacts, workouts, exercises, programs, cardio, bodyweight skills, nutrition, calories, macros, water intake, body metrics, recovery logs, injuries, or fitness goals. Return an empty toolkits list for all note, habit, expense, deadline, meeting, project board, task, contact, and fitness tasks unless the user explicitly named an external third-party service.
-5. Return an empty toolkits list for general queries, chit-chat, RAG inquiries, built-in notes tasks, built-in habit tasks, built-in expense tasks, built-in deadline tasks, built-in meeting tasks, built-in project board tasks, built-in task management, built-in contact lookups, or anything needing no external tool.
-6. Also return toolQuery: a short, tool-oriented search phrase for the action needed (e.g. "send an email", "list repositories for authenticated user"). Return empty string if no toolkit is needed.`,
-  );
-  const wanted = route.toolkits
-    .map((t) => t.toLowerCase())
-    .filter((t) => SUPPORTED_TOOLKITS.includes(t));
-  if (!wanted.length) return { activeTools: [], missingToolkits: [] };
-
-  // split into connected vs missing
-  const missing = wanted.filter((t) => !owned.includes(t));
-  const available = wanted.filter((t) => owned.includes(t));
-
-  // semantic search for tools, only inside the connected toolkits
-  await Promise.all(available.map((t) => ToolService.ensureCatalog(t)));
-  const searchQuery = route.toolQuery?.trim() || query;
-  const perToolkit = await Promise.all(
-    available.map(async (toolkit) => {
-      const hits = await store.search([`tool-catalog-${toolkit}`], {
-        query: searchQuery,
-        filter: { toolkit },
-        limit: SEARCH_LIMIT_PER_TOOLKIT,
-      });
-      let searched = hits.map((h: any) => h.key as string);
-      if (!searched.length) {
-        try {
-          const raw = await composio.tools.getRawComposioTools({
-            toolkits: [toolkit],
-            limit: 1000,
-          });
-          const existing = await store
-            .search([`tool-catalog-${toolkit}`], { limit: 1 })
-            .catch(() => []);
-          if (!existing.length) {
-            await ToolService.syncCatalog(toolkit, raw);
-            const freshHits = await store
-              .search([`tool-catalog-${toolkit}`], {
-                query: searchQuery,
-                filter: { toolkit },
-                limit: SEARCH_LIMIT_PER_TOOLKIT,
-              })
-              .catch(() => []);
-            searched = freshHits.map((h: any) => h.key as string);
-          }
-          if (!searched.length) {
-            searched = raw.map((t: any) => t.slug);
-          }
-        } catch {}
-      }
-      return { toolkit, searched };
-    }),
-  );
-
-  const activeTools = [...new Set(perToolkit.flatMap((r) => r.searched))];
-  return { activeTools, missingToolkits: missing };
-};
-
-export const afterSelect: ConditionalEdgeRouter<{
-  InputSchema: typeof MessagesState;
-  nodes: "connect" | "llm_call";
-}> = (state) => {
-  return state.missingToolkits.length ? "connect" : "llm_call";
 };
 
 export const connect: GraphNode<typeof MessagesState> = async (
