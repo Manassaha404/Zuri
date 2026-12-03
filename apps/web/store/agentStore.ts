@@ -49,9 +49,18 @@ export interface AgentMessage {
   attachments?: MessageAttachment[];
 }
 
+export interface AgentProgress {
+  step: string;
+  label: string;
+  detail?: string;
+  tools?: string[];
+  timestamp: number;
+}
+
 export interface AgentState {
   conversationId: string | null;
   status: AgentStatus;
+  progress: AgentProgress | null;
   interrupt: AgentInterrupt | null;
   messages: AgentMessage[];
   error: string | null;
@@ -68,6 +77,7 @@ export interface AgentState {
   setConversationId: (id: string) => void;
   setTitle: (title: string) => void;
   setStatus: (status: AgentStatus) => void;
+  setProgress: (progress: AgentProgress | null) => void;
   setInterrupt: (interrupt: AgentInterrupt | null) => void;
   appendAssistantChunk: (chunk: string) => void;
   appendAssistantMessage: (content: string) => void;
@@ -85,6 +95,7 @@ const INITIAL_STATE: Pick<
   AgentState,
   | "conversationId"
   | "status"
+  | "progress"
   | "interrupt"
   | "messages"
   | "error"
@@ -94,6 +105,7 @@ const INITIAL_STATE: Pick<
 > = {
   conversationId: null,
   status: "idle",
+  progress: null,
   interrupt: null,
   messages: [],
   error: null,
@@ -119,6 +131,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     };
     set({
       status: "running",
+      progress: null,
       error: null,
       messages: [...get().messages, message],
     });
@@ -154,10 +167,17 @@ export const useAgentStore = create<AgentState>((set, get) => ({
 
   // Set agent status
   setStatus: (status) =>
-    set({ status, ...(status !== "interrupted" ? { interrupt: null } : {}) }),
+    set({
+      status,
+      ...(status !== "running" ? { progress: null } : {}),
+      ...(status !== "interrupted" ? { interrupt: null } : {}),
+    }),
+
+  // Set live agent progress
+  setProgress: (progress) => set({ progress }),
 
   // Set agent interrupt
-  setInterrupt: (interrupt) => set({ interrupt }),
+  setInterrupt: (interrupt) => set({ interrupt, progress: null }),
 
   // Append streaming chunk
   appendAssistantChunk: (chunk) => {
@@ -201,15 +221,15 @@ export const useAgentStore = create<AgentState>((set, get) => ({
           ...lastMsg,
           content: trimmed,
         };
-        set({ status: "done", messages: updated });
+        set({ status: "done", progress: null, messages: updated });
         return;
       }
-      set({ status: "done" });
+      set({ status: "done", progress: null });
       return;
     }
 
     if (!trimmed) {
-      set({ status: "done" });
+      set({ status: "done", progress: null });
       return;
     }
 
@@ -221,6 +241,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     };
     set({
       status: "done",
+      progress: null,
       messages: [...messages, message],
     });
   },
@@ -229,7 +250,8 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   setMessages: (messages) => set({ messages, error: null }),
 
   // Set error
-  setError: (message) => set({ status: "error", error: message }),
+  setError: (message) =>
+    set({ status: "error", progress: null, error: message }),
 
   // Reset store
   reset: () => set({ ...INITIAL_STATE }),

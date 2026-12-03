@@ -192,7 +192,7 @@ sequenceDiagram
   ```json
   {
     "jobId": "<conversationId>",
-    "topic": "status" | "title" | "stream" | "connection_success",
+    "topic": "status" | "title" | "stream" | "progress" | "connection_success",
     "payload": { ... }
   }
   ```

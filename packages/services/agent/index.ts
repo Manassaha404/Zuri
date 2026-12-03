@@ -1,6 +1,7 @@
 import fs from "fs";
 import { chatDto, chatDtoType } from "./dto-model";
 import { Agent } from "./graph";
+import { type AgentProgressPayload } from "./state";
 import { Command, isGraphInterrupt } from "@langchain/langgraph";
 import { HumanMessage } from "@langchain/core/messages";
 import db, { eq, desc, and, sql } from "@repo/database";
@@ -24,9 +25,10 @@ import {
 import redis from "@repo/redis";
 export interface AgentChatCallbacks {
   onChunk?: (chunk: string) => Promise<void> | void;
+  onProgress?: (progress: AgentProgressPayload) => Promise<void> | void;
 }
 
-export type { UserConnectedAccount };
+export type { AgentProgressPayload, UserConnectedAccount };
 export {
   extractYouTubeUrls,
   isYouTubeUrl,
@@ -36,6 +38,63 @@ export { ToolService };
 export { getMCPClient, getMCPServerTools, type MCPClientOptions } from "./mcp";
 
 class AgentService {
+  private static async streamAgentRun(
+    input: any,
+    config: {
+      configurable: { thread_id: string; user_id: string };
+      recursionLimit: number;
+    },
+    callbacks: AgentChatCallbacks,
+  ) {
+    const stream = await Agent.stream(input, {
+      ...config,
+      streamMode: ["messages", "custom"],
+      subgraphs: true,
+    });
+
+    for await (const [, mode, data] of stream) {
+      if (mode === "custom" && callbacks.onProgress) {
+        await callbacks.onProgress(data as AgentProgressPayload);
+      } else if (mode === "messages" && callbacks.onChunk) {
+        const [msgChunk, metadata] = data as [any, Record<string, any>];
+        const node = metadata?.langgraph_node;
+        const isAiChunk =
+          msgChunk?._getType?.() === "ai" ||
+          msgChunk?.constructor?.name === "AIMessageChunk" ||
+          msgChunk?.getType?.() === "ai";
+        const isToolCallChunk =
+          (Array.isArray(msgChunk?.tool_call_chunks) &&
+            msgChunk.tool_call_chunks.length > 0) ||
+          (Array.isArray(msgChunk?.tool_calls) &&
+            msgChunk.tool_calls.length > 0);
+        if (isToolCallChunk) continue;
+
+        if (
+          isAiChunk &&
+          (node === "llm_call" || node === "rag_node" || node === "generate")
+        ) {
+          const text =
+            typeof msgChunk.content === "string"
+              ? msgChunk.content
+              : Array.isArray(msgChunk.content)
+                ? msgChunk.content
+                    .map((c: any) =>
+                      typeof c === "string"
+                        ? c
+                        : c?.type === "text"
+                          ? (c.text ?? "")
+                          : "",
+                    )
+                    .join("")
+                : "";
+          if (text) {
+            await callbacks.onChunk(text);
+          }
+        }
+      }
+    }
+  }
+
   static async getAllConversations(userId: string) {
     return await db
       .select()
@@ -305,31 +364,16 @@ class AgentService {
       },
     });
 
-    if (callbacks?.onChunk) {
+    if (callbacks?.onChunk || callbacks?.onProgress) {
       try {
-        const eventStream = Agent.streamEvents(
+        await AgentService.streamAgentRun(
           {
             messages: [userHumanMessage],
             isFilesInclude: hasFiles,
           },
-          { ...config, version: "v2" },
+          config,
+          callbacks,
         );
-
-        for await (const event of eventStream) {
-          // Stream token chunks from llm_call, rag_node, or generate (RAG) node
-          if (
-            event.event === "on_chat_model_stream" &&
-            (event.metadata?.langgraph_node === "llm_call" ||
-              event.metadata?.langgraph_node === "rag_node" ||
-              event.metadata?.langgraph_node === "generate")
-          ) {
-            const chunk = event.data?.chunk?.content;
-            const text = typeof chunk === "string" ? chunk : textOf(chunk);
-            if (text) {
-              await callbacks.onChunk(text);
-            }
-          }
-        }
       } catch (err: any) {
         if (!isGraphInterrupt(err) && err?.name !== "GraphInterrupt") {
           throw err;
@@ -445,25 +489,9 @@ class AgentService {
 
     const command = new Command({ resume: resumeValue });
 
-    if (callbacks?.onChunk) {
+    if (callbacks?.onChunk || callbacks?.onProgress) {
       try {
-        const eventStream = (await Agent.streamEvents(command as any, {
-          ...config,
-          version: "v2",
-        })) as any;
-
-        for await (const event of eventStream) {
-          if (
-            event.event === "on_chat_model_stream" &&
-            event.metadata?.langgraph_node === "llm_call"
-          ) {
-            const chunk = event.data?.chunk?.content;
-            const text = typeof chunk === "string" ? chunk : textOf(chunk);
-            if (text) {
-              await callbacks.onChunk(text);
-            }
-          }
-        }
+        await AgentService.streamAgentRun(command, config, callbacks);
       } catch (err: any) {
         if (!isGraphInterrupt(err) && err?.name !== "GraphInterrupt") {
           throw err;

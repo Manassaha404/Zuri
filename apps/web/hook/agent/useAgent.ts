@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useCallback } from "react";
 import { trpc } from "@/trpc/client";
-import { useAgentStore, type AgentStatus } from "@/store/agentStore";
+import {
+  useAgentStore,
+  type AgentProgress,
+  type AgentStatus,
+} from "@/store/agentStore";
 import socket, { joinRoom, leaveRoom } from "@/lib/socket";
 import { extractMessageContent } from "@/lib/utils";
 import { useConversationMessages } from "./useConversationMessages";
@@ -26,11 +30,16 @@ interface AgentStreamPayload {
   conversationId?: string;
 }
 
+interface AgentProgressPayload extends AgentProgress {
+  conversationId?: string;
+}
+
 // Hook
 export function useAgent(existingConversationId?: string) {
   const {
     conversationId: storeConversationId,
     status,
+    progress,
     interrupt,
     messages,
     error,
@@ -40,6 +49,7 @@ export function useAgent(existingConversationId?: string) {
     setConversationId,
     setTitle,
     setStatus,
+    setProgress,
     setInterrupt,
     appendAssistantChunk,
     appendAssistantMessage,
@@ -124,6 +134,25 @@ export function useAgent(existingConversationId?: string) {
   const handleStreamRef = useRef(handleStream);
   handleStreamRef.current = handleStream;
 
+  // Stable progress handler ref
+  const handleProgress = useCallback(
+    (payload: AgentProgressPayload) => {
+      if (payload?.label) {
+        setProgress({
+          step: payload.step,
+          label: payload.label,
+          detail: payload.detail,
+          tools: payload.tools,
+          timestamp: payload.timestamp ?? Date.now(),
+        });
+      }
+    },
+    [setProgress],
+  );
+
+  const handleProgressRef = useRef(handleProgress);
+  handleProgressRef.current = handleProgress;
+
   // Stable title handler ref
   const handleTitle = useCallback(
     (payload: AgentTitlePayload | string) => {
@@ -154,6 +183,10 @@ export function useAgent(existingConversationId?: string) {
       handleStreamRef.current(payload);
     };
 
+    const onProgress = (payload: AgentProgressPayload) => {
+      handleProgressRef.current(payload);
+    };
+
     const onConnectionSuccess = () => {
       utils.agent.getUserConnectedAccounts.invalidate();
     };
@@ -161,12 +194,14 @@ export function useAgent(existingConversationId?: string) {
     socket.on("status", onStatus);
     socket.on("title", onTitle);
     socket.on("stream", onStream);
+    socket.on("progress", onProgress);
     socket.on("connection_success", onConnectionSuccess);
 
     return () => {
       socket.off("status", onStatus);
       socket.off("title", onTitle);
       socket.off("stream", onStream);
+      socket.off("progress", onProgress);
       socket.off("connection_success", onConnectionSuccess);
     };
   }, [utils]);
@@ -293,6 +328,7 @@ export function useAgent(existingConversationId?: string) {
     send,
     resume,
     status,
+    progress,
     interrupt,
     isInterrupted: status === "interrupted",
     messages,

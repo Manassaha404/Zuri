@@ -1,6 +1,10 @@
-import { ConditionalEdgeRouter, GraphNode } from "@langchain/langgraph";
+import {
+  ConditionalEdgeRouter,
+  GraphNode,
+  LangGraphRunnableConfig,
+} from "@langchain/langgraph";
 import { Document } from "@langchain/core/documents";
-import { RagState } from "../state";
+import { emitProgress, RagState } from "../state";
 import {
   model,
   nanoModel,
@@ -78,7 +82,15 @@ User query: "${query}"`;
   };
 };
 
-export const retrieve: GraphNode<typeof RagState> = async (state) => {
+export const retrieve: GraphNode<typeof RagState> = async (
+  state,
+  config: LangGraphRunnableConfig,
+) => {
+  emitProgress(config, {
+    step: "rag_retrieve",
+    label: "Searching uploaded documents…",
+    detail: state.refineQuery || state.query,
+  });
   const { isFullFileContextNeeded, targetFileUrls } = state;
 
   const mustClauses: any[] = [];
@@ -129,8 +141,15 @@ export const retrieve: GraphNode<typeof RagState> = async (state) => {
 const SUMMARIZE_CONCURRENCY = 20;
 
 // Summarize all documents into concise summaries and store in good_docs
-export const summarizeAllDocs: GraphNode<typeof RagState> = async (state) => {
+export const summarizeAllDocs: GraphNode<typeof RagState> = async (
+  state,
+  config: LangGraphRunnableConfig,
+) => {
   const { docs } = state;
+  emitProgress(config, {
+    step: "rag_summarize",
+    label: `Summarizing ${docs.length} document sections…`,
+  });
 
   const results: Document[] = new Array(docs.length);
   let currentIndex = 0;
@@ -243,7 +262,15 @@ export const afterRetrieve: ConditionalEdgeRouter<{
   }
 };
 
-export const webSearchNode: GraphNode<typeof RagState> = async (state) => {
+export const webSearchNode: GraphNode<typeof RagState> = async (
+  state,
+  config: LangGraphRunnableConfig,
+) => {
+  emitProgress(config, {
+    step: "rag_web_search",
+    label: "Searching the web…",
+    detail: state.refineQuery || state.query,
+  });
   try {
     const res = await tvly.search(state.refineQuery || state.query, {
       maxResults: 3,
@@ -294,7 +321,14 @@ Return the relevant splits as-is.`;
   return { good_docs };
 };
 
-export const generate: GraphNode<typeof RagState> = async (state) => {
+export const generate: GraphNode<typeof RagState> = async (
+  state,
+  config: LangGraphRunnableConfig,
+) => {
+  emitProgress(config, {
+    step: "rag_generate",
+    label: "Synthesizing document findings…",
+  });
   const context = state.isFullFileContextNeeded
     ? state.good_docs.map((d, i) => `[${i + 1}] ${d.pageContent}`).join("\n\n")
     : state.docs.map((d, i) => `[${i + 1}] ${d.pageContent}`).join("\n\n");

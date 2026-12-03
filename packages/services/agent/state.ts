@@ -1,6 +1,30 @@
-import { MessagesValue, ReducedValue, StateSchema } from "@langchain/langgraph";
+import {
+  LangGraphRunnableConfig,
+  MessagesValue,
+  ReducedValue,
+  StateSchema,
+} from "@langchain/langgraph";
 import { Document } from "@langchain/core/documents";
 import { z } from "zod/v4";
+
+export interface AgentProgressPayload {
+  step: string;
+  label: string;
+  detail?: string;
+  tools?: string[];
+  timestamp: number;
+}
+
+// Emit real-time node progress to LangGraph custom stream
+export function emitProgress(
+  config: LangGraphRunnableConfig,
+  payload: Omit<AgentProgressPayload, "timestamp">,
+) {
+  config.writer?.({
+    ...payload,
+    timestamp: Date.now(),
+  } satisfies AgentProgressPayload);
+}
 export const MessagesState = new StateSchema({
   isFilesInclude: z.boolean().default(false),
   isRagRequired: z.boolean().default(false),

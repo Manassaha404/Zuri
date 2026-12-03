@@ -75,6 +75,16 @@ const runAgent = inngest.createFunction(
                   }),
                 );
               },
+              onProgress: async (progress) => {
+                await publisher.publish(
+                  "redis:agent:status",
+                  JSON.stringify({
+                    jobId: conversationId,
+                    topic: "progress",
+                    payload: { ...progress, conversationId },
+                  }),
+                );
+              },
             },
           );
           return data;
@@ -90,11 +100,7 @@ const runAgent = inngest.createFunction(
                 (error as any)?.interrupts?.[0],
             };
           }
-          if (
-            error instanceof Error &&
-            (error.constructor.name === "InputGuardrailTripwireTriggered" ||
-              error.constructor.name === "OutputGuardrailTripwireTriggered")
-          ) {
+          if (error instanceof Error) {
             return {
               error: true,
               message: error.message,
@@ -230,6 +236,16 @@ const resumeAgent = inngest.createFunction(
                     jobId: conversationId,
                     topic: "stream",
                     payload: { chunk, conversationId },
+                  }),
+                );
+              },
+              onProgress: async (progress) => {
+                await publisher.publish(
+                  "redis:agent:status",
+                  JSON.stringify({
+                    jobId: conversationId,
+                    topic: "progress",
+                    payload: { ...progress, conversationId },
                   }),
                 );
               },

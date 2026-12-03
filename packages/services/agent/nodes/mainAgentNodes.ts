@@ -7,7 +7,7 @@ import {
 } from "@langchain/langgraph";
 import { AIMessage, ToolMessage } from "@langchain/core/messages";
 import ToolService from "../toolService";
-import { MessagesState } from "../state";
+import { emitProgress, MessagesState } from "../state";
 import { SystemPromptForMessageLLM, RagFinalResponsePrompt } from "../prompt";
 import {
   model,
@@ -63,6 +63,10 @@ export const preFlight: GraphNode<typeof MessagesState> = async (
   state,
   config: LangGraphRunnableConfig,
 ) => {
+  emitProgress(config, {
+    step: "pre_flight",
+    label: "Analyzing request & context…",
+  });
   const conversationId = config.configurable?.thread_id;
   const userId = config.configurable?.user_id ?? "anonymous";
   const lastHuman = lastOfType(state.messages, "human");
@@ -183,6 +187,13 @@ Task 2 — External Toolkit Selection:
   }
 
   if (!wanted.length) {
+    if (isRagRequired) {
+      emitProgress(config, {
+        step: "pre_flight",
+        label: "Preparing document search…",
+        detail: ragQuery ?? undefined,
+      });
+    }
     return {
       isRagRequired,
       ragQuery,
@@ -194,6 +205,11 @@ Task 2 — External Toolkit Selection:
   // Split into connected vs missing toolkits
   const missing = wanted.filter((t) => !owned.includes(t));
   const available = wanted.filter((t) => owned.includes(t));
+  emitProgress(config, {
+    step: "pre_flight",
+    label: `Selecting tools for ${wanted.join(", ")}…`,
+    tools: wanted,
+  });
 
   // Semantic search for tools only inside connected toolkits
   await Promise.all(available.map((t) => ToolService.ensureCatalog(t)));
@@ -338,6 +354,16 @@ export const llmCall: GraphNode<typeof MessagesState> = async (
   const effectiveRagQuery = state.ragQuery?.trim() || query;
   const namespace = ["memories", userId];
 
+  emitProgress(config, {
+    step: "llm_call",
+    label: state.isRagRequired
+      ? "Searching documents & memory…"
+      : isAfterToolTurn
+        ? "Reviewing tool results…"
+        : "Loading context & tools…",
+    detail: state.isRagRequired ? effectiveRagQuery : undefined,
+  });
+
   // Run independent context & tool resolution tasks concurrently
   const [
     trimmedRaw,
@@ -353,11 +379,14 @@ export const llmCall: GraphNode<typeof MessagesState> = async (
       : Promise.resolve([]),
     ToolService.getUserConnectedAccounts(userId),
     state.isRagRequired
-      ? ragAgent.invoke({
-          query: effectiveRagQuery,
-          conversationId,
-          currentFileUrls,
-        })
+      ? ragAgent.invoke(
+          {
+            query: effectiveRagQuery,
+            conversationId,
+            currentFileUrls,
+          },
+          config,
+        )
       : Promise.resolve(null),
     !allLastToolsDenied
       ? getLiveMCPTools(conversationId, userId)
@@ -434,6 +463,10 @@ export const llmCall: GraphNode<typeof MessagesState> = async (
     : model;
 
   // grab response and return
+  emitProgress(config, {
+    step: "llm_call",
+    label: isAfterToolTurn ? "Synthesizing response…" : "Generating response…",
+  });
   const response = await runnable.invoke(promptValue);
   return { messages: [response] };
 };
@@ -612,6 +645,12 @@ export const connect: GraphNode<typeof MessagesState> = async (
 ) => {
   const userId = config.configurable?.user_id ?? "anonymous";
   const conversationId = config.configurable?.thread_id ?? null;
+
+  emitProgress(config, {
+    step: "connect",
+    label: `Connecting ${state.missingToolkits.join(", ")}…`,
+    tools: state.missingToolkits,
+  });
 
   // Initiate connection links for all missing toolkits
   const connections = await Promise.all(
@@ -895,6 +934,15 @@ export const riskCheck: GraphNode<typeof MessagesState> = async (
   const last = state.messages.at(-1) as AIMessage;
   const calls = last.tool_calls ?? [];
 
+  if (calls.length > 0) {
+    const callNames = calls.map((c) => c.name);
+    emitProgress(config, {
+      step: "risk_check",
+      label: `Checking permissions for ${callNames.slice(0, 2).join(", ")}${callNames.length > 2 ? ` (+${callNames.length - 2})` : ""}…`,
+      tools: callNames,
+    });
+  }
+
   // Fetch always-allowed tools cached in Redis for this user
   let cachedAllowedTools: string[] = [];
   if (userId && userId !== "anonymous") {
@@ -1066,6 +1114,15 @@ export const toolsNode: GraphNode<typeof MessagesState> = async (
   const last = state.messages.at(-1) as AIMessage;
   const calls = last.tool_calls ?? [];
 
+  if (calls.length > 0) {
+    const callNames = calls.map((c) => c.name);
+    emitProgress(config, {
+      step: "risk_check",
+      label: `Checking permissions for ${callNames.slice(0, 2).join(", ")}${callNames.length > 2 ? ` (+${callNames.length - 2})` : ""}…`,
+      tools: callNames,
+    });
+  }
+
   const approved = calls.filter((c) => !state.denied.includes(c.id!));
   const deniedMsgs = calls
     .filter((c) => state.denied.includes(c.id!))
@@ -1084,6 +1141,12 @@ export const toolsNode: GraphNode<typeof MessagesState> = async (
   let mcpTools: StructuredToolInterface[] = [];
 
   if (approved.length) {
+    const toolNames = approved.map((c) => c.name);
+    emitProgress(config, {
+      step: "tools",
+      label: `Running ${toolNames.slice(0, 2).join(", ")}${toolNames.length > 2 ? ` (+${toolNames.length - 2} more)` : ""}…`,
+      tools: toolNames,
+    });
     const neededSlugs = [
       ...new Set([
         ...state.activeTools,

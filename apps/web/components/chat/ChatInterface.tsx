@@ -273,11 +273,33 @@ export function ChatInterface({
                   className="text-[var(--accent)] animate-spin [animation-duration:5s]"
                 />
                 <span className="font-medium tracking-tight thinking-shimmer select-none">
-                  Thinking…
+                  {agent.progress?.label ?? "Thinking…"}
                 </span>
+                {agent.progress?.detail && (
+                  <span className="text-[var(--m)] max-w-[200px] truncate hidden sm:inline">
+                    {agent.progress.detail}
+                  </span>
+                )}
               </div>
             </div>
           )}
+
+          {agent.isRunning &&
+            !isThinking &&
+            agent.progress &&
+            agent.progress.step !== "llm_call" && (
+              <div className="flex items-center gap-2 py-1 pl-10 animate-in fade-in duration-200">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--h)] bg-[var(--s)]/70 text-xs">
+                  <Sparkles
+                    size={11}
+                    className="text-[var(--accent)] animate-spin [animation-duration:5s]"
+                  />
+                  <span className="font-medium tracking-tight thinking-shimmer select-none">
+                    {agent.progress.label}
+                  </span>
+                </div>
+              </div>
+            )}
 
           {agent.error && (
             <div className="ai">
