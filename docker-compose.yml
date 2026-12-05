@@ -68,7 +68,7 @@ services:
       - start
       - --host=0.0.0.0
       - --log-level=info
-      - --postgres-uri=postgresql://zuri:zuri@postgres:5432/zuri
+      - --postgres-uri=postgresql://zuri:zuri@zuri:5432/zuri
     depends_on:
       postgres:
         condition: service_healthy
@@ -81,8 +81,10 @@ services:
     expose:
       - "8000"
     restart: unless-stopped
+    env_file:
+      - ./env/api.env
     environment:
-      DATABASE_URL: postgresql://zuri:zuri@localhost:5432/zuri
+      DATABASE_URL: postgresql://zuri:zuri@zuri:5432/zuri
       REDIS_URL: redis://redis:6379
       QDRANT_URL: http://qdrant:6333
       PORT: 8000
@@ -106,13 +108,16 @@ services:
     expose:
       - "9000"
     restart: unless-stopped
+    env_file:
+      - ./env/mcp.env
     environment:
       DATABASE_URL: postgresql://zuri:zuri@postgres:5432/zuri
       REDIS_HOST: redis
       REDIS_PORT: 6379
       PORT: 9000
       BASE_URL: http://mcp:9000
-      CLIENT_URL: http://web:3000
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_SERVE_ORIGIN: http://api:8000
     depends_on:
       postgres:
         condition: service_healthy
@@ -128,10 +133,11 @@ services:
     expose:
       - "8080"
     restart: unless-stopped
+    env_file:
+      - ./env/socket.env
     environment:
       PORT: 8080
       REDIS_HOST: redis
-      CLIENT_URL: http://web:3000
       API_BASE_URL: http://api:8000
     depends_on:
       redis:
@@ -148,9 +154,8 @@ services:
     expose:
       - "3000"
     restart: unless-stopped
-    environment:
-      NEXT_PUBLIC_API_URL: http://api:8000/trpc
-      NEXT_PUBLIC_SOCKET_URL: http://socket:8080
+    env_file:
+      - ./env/web.env
     depends_on:
       api:
         condition: service_started

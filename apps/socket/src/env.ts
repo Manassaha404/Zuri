@@ -7,7 +7,7 @@ const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "production", "test"])
     .optional()
-    .default("development"),
+    .default("production"),
   REDIS_HOST: z.string().describe("Redis host").default("localhost"),
 });
 

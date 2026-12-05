@@ -8,7 +8,7 @@ const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "production", "test"])
     .optional()
-    .default("development"),
+    .default("production"),
   GOOGLE_CLIENT_ID: z.string(),
   GOOGLE_CALLBACK_URL: z.string(),
   GOOGLE_CLIENT_SECRET: z.string(),
@@ -32,8 +32,6 @@ const envSchema = z.object({
   RAZORPAY_WEBHOOK_SECRET: z.string(),
   INNGEST_BASE_URL: z.string().optional(),
   INNGEST_SERVE_ORIGIN: z.string().default("http://api:8000"),
-  INNGEST_SIGNING_KEY: z.string().optional(),
-  INNGEST_EVENT_KEY: z.string().optional(),
 });
 
 function createEnv(env: NodeJS.ProcessEnv) {

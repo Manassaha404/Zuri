@@ -32,10 +32,112 @@ jobs:
           file: apps/${{ matrix.service }}/Dockerfile
           push: true
           build-args: |
-            NEXT_PUBLIC_API_URL=https://zuri.manasx.online
+            NEXT_PUBLIC_API_URL=https://zuri.manasx.online/trpc
             NEXT_PUBLIC_SOCKET_URL=https://zuri.manasx.online
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/zuri-${{ matrix.service }}:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/zuri-${{ matrix.service }}:${{ github.sha }}
           cache-from: type=gha,scope=zuri-${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=zuri-${{ matrix.service }}
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Write env files on EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            mkdir -p ~/zuri/env
+
+            write_env_file() {
+              local target="$1"
+              local content="$2"
+              # Write to a temp file first so a bad write never clobbers the last-good file
+              local tmp
+              tmp="$(mktemp)"
+              printf '%s\n' "$content" > "$tmp"
+
+              # Validate: every non-empty, non-comment line must look like KEY=value
+              if grep -vE '^\s*(#.*)?$' "$tmp" | grep -vE '^[A-Za-z_][A-Za-z0-9_]*=' > /dev/null; then
+                echo "ERROR: $target contains a line that is not KEY=value:"
+                grep -vE '^\s*(#.*)?$' "$tmp" | grep -vE '^[A-Za-z_][A-Za-z0-9_]*=' || true
+                rm -f "$tmp"
+                exit 1
+              fi
+
+              mv "$tmp" "$target"
+              chmod 600 "$target"
+            }
+
+            write_env_file ~/zuri/env/api.env     "${{ secrets.API_ENV_FILE }}"
+            write_env_file ~/zuri/env/socket.env  "${{ secrets.SOCKET_ENV_FILE }}"
+            write_env_file ~/zuri/env/web.env     "${{ secrets.WEB_ENV_FILE }}"
+            write_env_file ~/zuri/env/mcp.env     "${{ secrets.MCP_ENV_FILE }}"
+
+            echo "Env files written and validated successfully."
+
+      - name: Copy compose files to EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "docker-compose.yml,Caddyfile"
+          target: "~/zuri"
+
+      - name: Deploy on EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd ~/zuri
+
+            export DOCKERHUB_USERNAME=${{ secrets.DOCKERHUB_USERNAME }}
+            export TAG=${{ github.sha }}
+
+            cat > .env <<EOF
+            DOCKERHUB_USERNAME=${DOCKERHUB_USERNAME}
+            TAG=${TAG}
+            EOF
+            chmod 600 .env
+
+            # Login to Docker Hub
+            echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${DOCKERHUB_USERNAME}" --password-stdin
+
+            # Validate compose + env files BEFORE touching anything running
+            echo "Validating docker compose config..."
+            docker compose config > /dev/null
+
+            echo "Pulling latest images..."
+            docker compose pull
+
+            echo "Recreating containers..."
+            docker compose up -d --force-recreate --remove-orphans
+
+            # Wait a few seconds to ensure everything settles
+            sleep 5
+
+            echo "Checking container health..."
+            docker compose ps
+
+            if [ -n "$(docker compose ps -q --status=exited)" ]; then
+              echo "ERROR: One or more containers exited after deploy!"
+              docker compose ps
+              docker compose logs --tail=50
+              exit 1
+            fi
+
+            echo "Deploy healthy. Cleaning up dangling images only (never -a)..."
+            docker image prune -f
+
+            echo "Deploy complete."

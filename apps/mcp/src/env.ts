@@ -9,9 +9,7 @@ const envSchema = z.object({
   JWT_ACCESS_TOKEN_SERECT: z.string(),
   JWT_REFRESH_TOKEN_SERECT: z.string(),
   CLIENT_URL: z.string().default("http://localhost:3000"),
-  NODE_ENV: z
-    .enum(["development", "production", "test"])
-    .default("development"),
+  NODE_ENV: z.enum(["development", "production", "test"]).default("production"),
 });
 function createEnv(env: NodeJS.ProcessEnv) {
   const safeParseResult = envSchema.safeParse(env);
