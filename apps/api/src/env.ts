@@ -29,7 +29,11 @@ const envSchema = z.object({
   MCP_SERVER_URL: z.string().default("http://localhost:9000/mcp"),
   RAZORPAY_KEY_ID: z.string(),
   RAZORPAY_KEY_SECRET: z.string(),
-  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string(),
+  INNGEST_BASE_URL: z.string().optional(),
+  INNGEST_SERVE_ORIGIN: z.string().default("http://api:8000"),
+  INNGEST_SIGNING_KEY: z.string().optional(),
+  INNGEST_EVENT_KEY: z.string().optional(),
 });
 
 function createEnv(env: NodeJS.ProcessEnv) {

@@ -8,7 +8,7 @@ RUN apk update && apk add --no-cache libc6-compat
 WORKDIR /app
 RUN npm install -g turbo
 COPY . .
-RUN turbo prune api --docker
+RUN turbo prune mcp --docker
 
 FROM base AS installer
 RUN apk update && apk add --no-cache libc6-compat
@@ -21,7 +21,7 @@ RUN pnpm install --frozen-lockfile
 
 COPY --from=builder /app/out/full/ .
 COPY turbo.json turbo.json
-RUN pnpm run build --filter=api...
+RUN pnpm run build --filter=mcp...
 RUN pnpm prune --prod
 
 FROM base AS runner
@@ -33,4 +33,4 @@ USER expressjs
 
 COPY --from=installer --chown=expressjs:nodejs /app .
 
-CMD ["node", "apps/api/dist/index.js"]
+CMD ["node", "apps/mcp/dist/index.js"]

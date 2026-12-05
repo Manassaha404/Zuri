@@ -1,3 +1,9 @@
+networks:
+  zuri_network:
+    driver: bridge
+  edge:
+    external: true
+
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -13,6 +19,8 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - zuri_network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U zuri -d zuri"]
       interval: 5s
@@ -30,6 +38,8 @@ services:
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
+    networks:
+      - zuri_network
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -46,6 +56,8 @@ services:
       - "6333:6333"
     volumes:
       - qdrant_storage:/qdrant/storage
+    networks:
+      - zuri_network
   inngest:
     image: inngest/inngest:latest
     container_name: inngest
@@ -60,8 +72,122 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - zuri_network
+  api:
+    image: ${DOCKERHUB_USERNAME}/zuri-api:${TAG:-latest}
+    container_name: zuri-api
+    pull_policy: always
+    expose:
+      - "8000"
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://zuri:zuri@localhost:5432/zuri
+      REDIS_URL: redis://redis:6379
+      QDRANT_URL: http://qdrant:6333
+      PORT: 8000
+      REDIS_HOST: redis
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_SERVE_ORIGIN: http://api:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      inngest:
+        condition: service_started
+    networks:
+      - zuri_network
 
+  mcp:
+    image: ${DOCKERHUB_USERNAME}/zuri-mcp:${TAG:-latest}
+    container_name: zuri-mcp
+    pull_policy: always
+    expose:
+      - "9000"
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://zuri:zuri@postgres:5432/zuri
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      PORT: 9000
+      BASE_URL: http://mcp:9000
+      CLIENT_URL: http://web:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - zuri_network
+
+  socket:
+    image: ${DOCKERHUB_USERNAME}/zuri-socket:${TAG:-latest}
+    container_name: zuri-socket
+    pull_policy: always
+    expose:
+      - "8080"
+    restart: unless-stopped
+    environment:
+      PORT: 8080
+      REDIS_HOST: redis
+      CLIENT_URL: http://web:3000
+      API_BASE_URL: http://api:8000
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    networks:
+      - zuri_network
+
+  web:
+    image: ${DOCKERHUB_USERNAME}/zuri-web:${TAG:-latest}
+    container_name: zuri-web
+    pull_policy: always
+    expose:
+      - "3000"
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://api:8000/trpc
+      NEXT_PUBLIC_SOCKET_URL: http://socket:8080
+    depends_on:
+      api:
+        condition: service_started
+      socket:
+        condition: service_started
+    networks:
+      - zuri_network
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    expose:
+      - "80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - api
+      - socket
+      - mcp
+    networks:
+      - zuri_network
+      - edge
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=edge"
+      - "traefik.http.routers.zuri.rule=Host(`zuri.manasx.online`)"
+      - "traefik.http.routers.zuri.entrypoints=websecure"
+      - "traefik.http.routers.zuri.tls=true"
+      - "traefik.http.routers.zuri.tls.certresolver=le"
+      - "traefik.http.services.zuri.loadbalancer.server.port=80"
 volumes:
   postgres_data:
   redis_data:
   qdrant_storage:
+  caddy_data:
+  caddy_config:
