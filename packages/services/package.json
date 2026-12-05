@@ -35,6 +35,7 @@
     "@repo/redis": "workspace:*",
     "@tavily/core": "^0.7.14",
     "bcrypt": "^6.0.0",
+    "bullmq": "^5.78.0",
     "cheerio": "^1.2.0",
     "cloudinary": "^2.10.0",
     "d3-dsv": "^3.0.1",
