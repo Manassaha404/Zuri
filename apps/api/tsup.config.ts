@@ -11,6 +11,6 @@ export default defineConfig({
     "@repo/database",
     "@repo/logger",
   ],
-  external: ["bcrypt", "pdf-parse"],
+  external: ["bcrypt", "pdf-parse", "mupdf"],
   clean: true,
 });
