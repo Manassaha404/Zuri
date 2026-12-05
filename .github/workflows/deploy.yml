@@ -92,7 +92,7 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: "docker-compose.yml,Caddyfile"
+          source: "docker-compose.yml,docker-compose.api-gateway.yml,Caddyfile"
           target: "~/zuri"
 
       - name: Deploy on EC2
@@ -117,6 +117,10 @@ jobs:
 
             # Login to Docker Hub
             echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${DOCKERHUB_USERNAME}" --password-stdin
+
+            # Ensure external edge network and Traefik gateway are running
+            docker network inspect edge >/dev/null 2>&1 || docker network create edge
+            docker compose -f docker-compose.api-gateway.yml up -d
 
             # Validate compose + env files BEFORE touching anything running
             echo "Validating docker compose config..."
