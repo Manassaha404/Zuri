@@ -61,14 +61,16 @@ services:
   inngest:
     image: inngest/inngest:latest
     container_name: inngest
+    restart: unless-stopped
     expose:
       - "8288"
     command:
       - inngest
-      - start
+      - dev
+      - -u
+      - http://api:8000/api/inngest
       - --host=0.0.0.0
-      - --log-level=info
-      - --postgres-uri=postgresql://zuri:zuri@zuri:5432/zuri
+      - --port=8288
     depends_on:
       postgres:
         condition: service_healthy

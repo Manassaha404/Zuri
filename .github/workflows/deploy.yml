@@ -120,7 +120,7 @@ jobs:
 
             # Ensure external edge network and Traefik gateway are running
             docker network inspect edge >/dev/null 2>&1 || docker network create edge
-            docker compose -f docker-compose.api-gateway.yml up -d
+            docker compose -p gateway -f docker-compose.api-gateway.yml up -d
 
             # Validate compose + env files BEFORE touching anything running
             echo "Validating docker compose config..."

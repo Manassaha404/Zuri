@@ -9,6 +9,7 @@ export default defineConfig({
     "@repo/services",
     "@repo/database",
     "@repo/logger",
+    /^@repo\/redis/,
   ],
   external: ["bcrypt"],
   clean: true,
