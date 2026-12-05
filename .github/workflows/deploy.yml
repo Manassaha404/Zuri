@@ -107,7 +107,7 @@ jobs:
             chmod 600 ~/zuri/env/*.env
 
             export DOCKERHUB_USERNAME=${{ secrets.DOCKERHUB_USERNAME }}
-            export TAG=${{ github.sha }}
+            export TAG=latest
 
             cat > .env <<EOF
             DOCKERHUB_USERNAME=${DOCKERHUB_USERNAME}
