@@ -8,6 +8,7 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronUp,
+  Coins,
   Dumbbell,
   Flame,
   HardDrive,
@@ -43,6 +44,7 @@ import { useLogout } from "@/hook/auth/useLogout";
 import { DeleteConversationModal } from "./DeleteConversationModal";
 import { MemoryModal } from "./MemoryModal";
 import { ConnectorsModal } from "./ConnectorsModal";
+import { useCredits } from "@/hook/payment";
 import { ZuriLogo } from "@/components/ui/avatar-logo/ZuriLogo";
 
 export type SidebarFeatureId =
@@ -55,7 +57,9 @@ export type SidebarFeatureId =
   | "projects"
   | "fitness"
   | "contacts"
-  | "files";
+  | "files"
+  | "credits"
+  | "profile";
 
 const SIDEBAR_FEATURES: Array<{
   id: SidebarFeatureId;
@@ -225,6 +229,7 @@ export function Sidebar({
 
   const [connectorsModalOpen, setConnectorsModalOpen] = useState(false);
   const [memoryModalOpen, setMemoryModalOpen] = useState(false);
+  const { balance: creditBalance } = useCredits(true);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [tempMemory, setTempMemory] = useState(memory);
   const [collapsedGroups, setCollapsedGroups] = useState<
@@ -900,37 +905,18 @@ export function Sidebar({
                     </p>
                   </div>
 
-                  <Link
-                    href="/profile"
-                    onClick={() => setUserDropdownOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[var(--i)] hover:bg-[var(--s)] transition-colors no-underline"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserDropdownOpen(false);
+                      onSelectFeature?.("profile");
+                      closeMobile();
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[var(--i)] hover:bg-[var(--s)] transition-colors text-left"
                   >
                     <Settings size={15} className="text-[var(--m)]" />
                     <span>Settings</span>
-                  </Link>
-
-                  {SIDEBAR_FEATURES.map((feature) => {
-                    const Icon = feature.icon;
-                    const isActive = activeFeature === feature.id;
-                    return (
-                      <button
-                        key={feature.id}
-                        type="button"
-                        onClick={() => {
-                          setUserDropdownOpen(false);
-                          onSelectFeature?.(feature.id);
-                          closeMobile();
-                        }}
-                        className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[var(--i)] hover:bg-[var(--s)] transition-colors text-left ${
-                          isActive ? "bg-[var(--s)] font-semibold" : ""
-                        }`}
-                      >
-                        <Icon size={15} className={feature.colorClass} />
-                        <span>{feature.label}</span>
-                      </button>
-                    );
-                  })}
-
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -942,23 +928,21 @@ export function Sidebar({
                     <HelpCircle size={15} className="text-[var(--m)]" />
                     <span>Get Help</span>
                   </button>
-
                   <button
                     type="button"
                     onClick={() => {
                       setUserDropdownOpen(false);
-                      window.alert(
-                        "Zuri Pro: Unlimited access and fastest models coming soon!",
-                      );
+                      onSelectFeature?.("credits");
+                      closeMobile();
                     }}
                     className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-[var(--i)] hover:bg-[var(--s)] transition-colors text-left"
                   >
                     <div className="flex items-center gap-2.5">
-                      <Sparkles size={15} className="text-[#3b82f6]" />
-                      <span>Upgrade Plan</span>
+                      <Coins size={15} className="text-[#3b82f6]" />
+                      <span>Credits & Billing</span>
                     </div>
-                    <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-[#3b82f6]/10 text-[#3b82f6]">
-                      Pro
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#3b82f6]/10 text-[#3b82f6] tabular-nums">
+                      {creditBalance.toLocaleString()}
                     </span>
                   </button>
 

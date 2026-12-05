@@ -34,8 +34,20 @@ export const handleRouteError = (error: unknown): never => {
     });
   }
 
+  logger.error("[tRPC] Unhandled non-Error thrown", { error });
+
+  const nonErrorMessage =
+    typeof error === "object" && error !== null
+      ? ((error as any)?.error?.description ??
+        (error as any)?.message ??
+        JSON.stringify(error))
+      : String(error);
+
   throw new TRPCError({
     code: "INTERNAL_SERVER_ERROR",
-    message: "An unexpected error occurred",
+    message:
+      process.env.NODE_ENV === "development"
+        ? nonErrorMessage
+        : "An unexpected error occurred",
   });
 };

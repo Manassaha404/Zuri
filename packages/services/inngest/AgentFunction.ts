@@ -1,5 +1,8 @@
 import AgentService from "../agent";
+import PaymentService from "../payment";
 import { inngest } from "./client";
+
+const paymentService = new PaymentService();
 import { publisher } from "@repo/redis/pubsub";
 import { db } from "@repo/database";
 import { conversations } from "@repo/database/models";
@@ -109,6 +112,39 @@ const runAgent = inngest.createFunction(
           throw error;
         }
       });
+
+      const tokenUsage = (result as any)?.tokenUsage as
+        | {
+            inputTokens?: number;
+            outputTokens?: number;
+            totalTokens?: number;
+            byModel?: Record<
+              string,
+              { inputTokens: number; outputTokens: number }
+            >;
+          }
+        | undefined;
+      if (
+        tokenUsage &&
+        ((tokenUsage.inputTokens ?? 0) > 0 ||
+          (tokenUsage.outputTokens ?? 0) > 0)
+      ) {
+        await step.run("deduct-usage-credits", async () => {
+          await paymentService.deductUsageCredits(userId, {
+            inputTokens: tokenUsage.inputTokens ?? 0,
+            outputTokens: tokenUsage.outputTokens ?? 0,
+            byModel: tokenUsage.byModel,
+            refId: event.id
+              ? `usage:${event.id}`
+              : `usage:${conversationId ?? "chat"}:${Date.now()}`,
+            meta: {
+              conversationId,
+              mode: "chat",
+              interrupted: Boolean((result as any)?.isInterrupted),
+            },
+          });
+        });
+      }
 
       if ((result as any)?.isInterrupted) {
         await step.run("publish-agent-interrupted", async () => {
@@ -266,6 +302,39 @@ const resumeAgent = inngest.createFunction(
           throw error;
         }
       });
+
+      const tokenUsage = (result as any)?.tokenUsage as
+        | {
+            inputTokens?: number;
+            outputTokens?: number;
+            totalTokens?: number;
+            byModel?: Record<
+              string,
+              { inputTokens: number; outputTokens: number }
+            >;
+          }
+        | undefined;
+      if (
+        tokenUsage &&
+        ((tokenUsage.inputTokens ?? 0) > 0 ||
+          (tokenUsage.outputTokens ?? 0) > 0)
+      ) {
+        await step.run("deduct-usage-credits", async () => {
+          await paymentService.deductUsageCredits(userId, {
+            inputTokens: tokenUsage.inputTokens ?? 0,
+            outputTokens: tokenUsage.outputTokens ?? 0,
+            byModel: tokenUsage.byModel,
+            refId: event.id
+              ? `usage:${event.id}`
+              : `usage:${conversationId ?? "chat"}:${Date.now()}`,
+            meta: {
+              conversationId,
+              mode: "chat",
+              interrupted: Boolean((result as any)?.isInterrupted),
+            },
+          });
+        });
+      }
 
       if ((result as any)?.isInterrupted) {
         await step.run("publish-agent-interrupted", async () => {

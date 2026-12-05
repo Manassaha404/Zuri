@@ -22,7 +22,7 @@ import redis from "@repo/services/redis";
 import { db } from "@repo/database";
 import { conversations } from "@repo/database/models";
 
-import { agentService, toolService } from "../../services";
+import { agentService, paymentService, toolService } from "../../services";
 
 export const agentRouter = router({
   getAllConversations: protectedProcedure.query(async ({ ctx }) => {
@@ -101,6 +101,8 @@ export const agentRouter = router({
       try {
         let { userMessage, conversationId, fileUrls, attachments } = input;
         const userId = ctx.user.id;
+
+        await paymentService.assertHasCredits(userId);
 
         // Create conversation ID in backend once if not provided (new chat)
         if (!conversationId) {
@@ -257,6 +259,8 @@ export const agentRouter = router({
     .input(resumeChatAgentDto)
     .mutation(async ({ input, ctx }) => {
       try {
+        await paymentService.assertHasCredits(ctx.user.id);
+
         // Refresh encrypted tokens in Redis with 5-minute TTL on resume
         const accessToken = ctx.getCookie("accessToken");
         const refreshToken = ctx.getCookie("refreshToken");

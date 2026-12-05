@@ -24,6 +24,8 @@ import { ProjectsWorkspace } from "@/components/projects";
 import { FitnessWorkspace } from "@/components/fitness/FitnessWorkspace";
 import { ContactsWorkspace } from "@/components/contacts";
 import { FileDockWorkspace } from "@/components/file-dock";
+import { CreditsWorkspace } from "@/components/payment";
+import { ProfileWorkspace } from "@/components/profile";
 import { useUIStore, useInitUIStore } from "@/store/uiStore";
 import { useUserInfoStore } from "@/store/userInfoStore";
 import { useAgentStore } from "@/store/agentStore";
@@ -245,6 +247,10 @@ export default function DashboardPage() {
                 {activeFeature === "fitness" && <FitnessWorkspace />}
                 {activeFeature === "contacts" && <ContactsWorkspace />}
                 {activeFeature === "files" && <FileDockWorkspace />}
+                {activeFeature === "credits" && (
+                  <CreditsWorkspace user={user} />
+                )}
+                {activeFeature === "profile" && <ProfileWorkspace />}
               </div>
             )}
           </>
@@ -292,6 +298,7 @@ export default function DashboardPage() {
               darkMode={darkMode}
               onPinMessage={pinMessage}
               userName={user.name}
+              onOpenCredits={() => setActiveFeature("credits")}
             />
           </>
         )}

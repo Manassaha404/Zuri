@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { AuthLayout } from "@/components/auth/ui";
-import { UpdateProfileForm } from "@/components/auth/forms";
+import { ProfileWorkspace } from "@/components/profile";
 
 export const metadata: Metadata = {
   title: "Profile Settings",
@@ -8,9 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function ProfilePage() {
-  return (
-    <AuthLayout theme="light" backHref="/" backLabel="Back to chat">
-      <UpdateProfileForm />
-    </AuthLayout>
-  );
+  return <ProfileWorkspace standalone />;
 }

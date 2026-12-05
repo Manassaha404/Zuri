@@ -14,6 +14,7 @@ import { tasksRouter } from "./routes/tasks/route";
 import { projectsRouter } from "./routes/projects/route";
 import { fileDockRouter } from "./routes/file-dock/route";
 import { fitnessRouter } from "./routes/fitness/route";
+import { paymentRouter } from "./routes/payment/route";
 
 export const serverRouter = router({
   health: healthRouter,
@@ -30,6 +31,7 @@ export const serverRouter = router({
   projects: projectsRouter,
   fileDock: fileDockRouter,
   fitness: fitnessRouter,
+  payment: paymentRouter,
 });
 
 export { createContext } from "./context";

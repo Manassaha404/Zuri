@@ -14,6 +14,7 @@ import {
 import ToolService from "./toolService";
 import redis from "@repo/redis";
 import { ChatOpenAI } from "@langchain/openai";
+import { getActiveTokenTracker } from "./tokenTracker";
 
 // for trimming recent chats with ai
 const MAX_TOKENS = 20000;
@@ -490,6 +491,13 @@ Instructions:
 4. Keep the entire distillation under 400 words. Format with clean bullet points.`;
 
     const res = await fastDistiller.invoke(prompt);
+    const activeTracker = getActiveTokenTracker();
+    if (activeTracker && res?.usage_metadata) {
+      activeTracker.addTokens(
+        res.usage_metadata.input_tokens ?? 0,
+        res.usage_metadata.output_tokens ?? 0,
+      );
+    }
     const distilledText = textOf(res.content);
     if (distilledText && distilledText.trim().length > 0) {
       return distilledText;

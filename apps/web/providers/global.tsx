@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import { trpc } from "../trpc/client";
 import { createTRPCLink } from "../trpc/create-client";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/sonner";
 
 export const GlobalProviders: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -31,6 +32,7 @@ export const GlobalProviders: React.FC<{ children: React.ReactNode }> = ({
     <trpc.Provider queryClient={queryClient} client={trpcClient}>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>{children}</TooltipProvider>
+        <Toaster position="bottom-right" richColors />
       </QueryClientProvider>
     </trpc.Provider>
   );

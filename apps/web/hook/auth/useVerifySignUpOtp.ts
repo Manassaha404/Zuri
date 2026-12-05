@@ -7,12 +7,14 @@ export const useVerifySignUpOtp = () => {
   const [apiError, setApiError] = useState<string | null>(null);
   const { mutateAsync: verifyOtpMutation, isPending } =
     trpc.auth.verifySignUpOtp.useMutation();
+  const utils = trpc.useUtils();
 
   const handleVerify = async (id: string, otp: string) => {
     if (otp.length < 6) return;
     setApiError(null);
     try {
       await verifyOtpMutation({ id, otp });
+      await utils.auth.getMe.invalidate();
 
       router.push("/");
     } catch (error: any) {

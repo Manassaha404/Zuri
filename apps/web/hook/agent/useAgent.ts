@@ -85,6 +85,7 @@ export function useAgent(existingConversationId?: string) {
       if (agentStatus === "interrupted") {
         setStatus("interrupted" as AgentStatus);
         setInterrupt(payload.interrupt ?? null);
+        utils.payment.getCreditsSummary.invalidate();
         return;
       }
 
@@ -101,11 +102,13 @@ export function useAgent(existingConversationId?: string) {
         }
         utils.agent.getAllConversations.invalidate();
         utils.agent.getUserMemories.invalidate();
+        utils.payment.getCreditsSummary.invalidate();
         return;
       }
 
       if (agentStatus === "error") {
         setError(errMsg ?? "An unknown agent error occurred.");
+        utils.payment.getCreditsSummary.invalidate();
       }
     },
     [

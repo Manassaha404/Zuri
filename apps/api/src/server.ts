@@ -6,6 +6,7 @@ import { env } from "./env";
 import cookieParser from "cookie-parser";
 import authRouter from "./authRouter";
 import composioWebhookRouter from "./composioWebhook";
+import razorpayWebhookRouter from "./razorpayWebhook";
 import { inngestRouter } from "@repo/services/inngest/index";
 import rateLimiter from "@repo/services/utils/rateLimiting";
 import logger from "@repo/logger/logger";
@@ -77,6 +78,9 @@ app.get("/health", (req, res) => {
 
 app.use("/webhook/composio", composioWebhookRouter);
 app.use("/api/webhook/composio", composioWebhookRouter);
+
+app.use("/webhook/razorpay", razorpayWebhookRouter);
+app.use("/api/webhook/razorpay", razorpayWebhookRouter);
 
 app.use("/auth", authRouter);
 

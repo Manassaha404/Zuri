@@ -17,7 +17,9 @@ export const users = pgTable(
     username: varchar("username", { length: 255 }).notNull().unique(),
     email: varchar("email", { length: 255 }).notNull().unique(),
     avatarUrl: varchar("avatar_url", { length: 512 }),
-    credits: bigint("credits", { mode: "bigint" }).notNull().default(0n),
+    credits: bigint("credits", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()

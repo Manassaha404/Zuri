@@ -23,6 +23,7 @@ import {
   type AvailableToolkitsOptions,
 } from "./toolService";
 import redis from "@repo/redis";
+import { TokenUsageCallbackHandler, runWithTokenTracker } from "./tokenTracker";
 export interface AgentChatCallbacks {
   onChunk?: (chunk: string) => Promise<void> | void;
   onProgress?: (progress: AgentProgressPayload) => Promise<void> | void;
@@ -43,6 +44,7 @@ class AgentService {
     config: {
       configurable: { thread_id: string; user_id: string };
       recursionLimit: number;
+      callbacks?: any[];
     },
     callbacks: AgentChatCallbacks,
   ) {
@@ -348,10 +350,12 @@ class AgentService {
     if (!conversationId) {
       conversationId = crypto.randomUUID();
     }
+    const tokenTracker = new TokenUsageCallbackHandler();
     // Config for passing conversation id and user id each turn with high recursion limit for complex multi-tool workflows
     const config = {
       configurable: { thread_id: conversationId, user_id: userId },
       recursionLimit: 150,
+      callbacks: [tokenTracker],
     };
 
     // Store query fileUrls and attachments in HumanMessage additional_kwargs for PostgresSaver checkpoint persistence
@@ -366,13 +370,15 @@ class AgentService {
 
     if (callbacks?.onChunk || callbacks?.onProgress) {
       try {
-        await AgentService.streamAgentRun(
-          {
-            messages: [userHumanMessage],
-            isFilesInclude: hasFiles,
-          },
-          config,
-          callbacks,
+        await runWithTokenTracker(tokenTracker, () =>
+          AgentService.streamAgentRun(
+            {
+              messages: [userHumanMessage],
+              isFilesInclude: hasFiles,
+            },
+            config,
+            callbacks,
+          ),
         );
       } catch (err: any) {
         if (!isGraphInterrupt(err) && err?.name !== "GraphInterrupt") {
@@ -391,6 +397,7 @@ class AgentService {
           title,
           isInterrupted: true,
           interrupt: interrupts[0]?.value,
+          tokenUsage: tokenTracker.getTotals(),
           result: { output: "", title },
         };
       }
@@ -413,18 +420,21 @@ class AgentService {
         output,
         title,
         isInterrupted: false,
+        tokenUsage: tokenTracker.getTotals(),
         result: { output, title },
       };
     }
 
     let result: any = null;
     try {
-      result = await Agent.invoke(
-        {
-          messages: [userHumanMessage],
-          isFilesInclude: hasFiles,
-        },
-        config,
+      result = await runWithTokenTracker(tokenTracker, () =>
+        Agent.invoke(
+          {
+            messages: [userHumanMessage],
+            isFilesInclude: hasFiles,
+          },
+          config,
+        ),
       );
     } catch (err: any) {
       if (!isGraphInterrupt(err) && err?.name !== "GraphInterrupt") {
@@ -443,6 +453,7 @@ class AgentService {
         title,
         isInterrupted: true,
         interrupt: interrupts[0]?.value,
+        tokenUsage: tokenTracker.getTotals(),
         result: { output: "", title },
       };
     }
@@ -465,6 +476,7 @@ class AgentService {
       output,
       title,
       isInterrupted: false,
+      tokenUsage: tokenTracker.getTotals(),
       result: { output, title },
     };
   }
@@ -482,16 +494,20 @@ class AgentService {
     callbacks?: AgentChatCallbacks,
   ) {
     const { userId, conversationId, resumeValue } = payload;
+    const tokenTracker = new TokenUsageCallbackHandler();
     const config = {
       configurable: { thread_id: conversationId, user_id: userId },
       recursionLimit: 150,
+      callbacks: [tokenTracker],
     };
 
     const command = new Command({ resume: resumeValue });
 
     if (callbacks?.onChunk || callbacks?.onProgress) {
       try {
-        await AgentService.streamAgentRun(command, config, callbacks);
+        await runWithTokenTracker(tokenTracker, () =>
+          AgentService.streamAgentRun(command, config, callbacks),
+        );
       } catch (err: any) {
         if (!isGraphInterrupt(err) && err?.name !== "GraphInterrupt") {
           throw err;
@@ -509,6 +525,7 @@ class AgentService {
           title,
           isInterrupted: true,
           interrupt: interrupts[0]?.value,
+          tokenUsage: tokenTracker.getTotals(),
           result: { output: "", title },
         };
       }
@@ -530,13 +547,16 @@ class AgentService {
         output,
         title,
         isInterrupted: false,
+        tokenUsage: tokenTracker.getTotals(),
         result: { output, title },
       };
     }
 
     let result: any = null;
     try {
-      result = await Agent.invoke(command as any, config);
+      result = await runWithTokenTracker(tokenTracker, () =>
+        Agent.invoke(command as any, config),
+      );
     } catch (err: any) {
       if (!isGraphInterrupt(err) && err?.name !== "GraphInterrupt") {
         throw err;
@@ -553,6 +573,7 @@ class AgentService {
         title,
         isInterrupted: true,
         interrupt: interrupts[0]?.value,
+        tokenUsage: tokenTracker.getTotals(),
         result: { output: "", title },
       };
     }
@@ -573,6 +594,7 @@ class AgentService {
       output,
       title: result.title,
       isInterrupted: false,
+      tokenUsage: tokenTracker.getTotals(),
       result: { output, title: result.title },
     };
   }

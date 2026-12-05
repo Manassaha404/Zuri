@@ -9,12 +9,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { setUserInfo, setInitialized, isInitialized } = useUserInfoStore();
-  const { data, isLoading, isError } = trpc.auth.getMe.useQuery(undefined, {
-    retry: false,
-  });
+  const { data, isLoading, isFetching, isError } = trpc.auth.getMe.useQuery(
+    undefined,
+    {
+      retry: false,
+    },
+  );
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || isFetching) return;
     const publicRoutes = ["/signin", "/forgot-password"];
     const isPublicRoute =
       publicRoutes.includes(pathname) ||
@@ -58,9 +61,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         router.replace("/");
       }
     }
-  }, [data, isLoading, isError, pathname, router, setInitialized, setUserInfo]);
+  }, [
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    pathname,
+    router,
+    setInitialized,
+    setUserInfo,
+  ]);
 
-  if (!isInitialized && isLoading) {
+  if (!isInitialized && (isLoading || isFetching)) {
     return <></>;
   }
   return <>{children}</>;

@@ -72,20 +72,29 @@ class AuthServices {
       });
       return userData;
     });
-    return user;
+    return this.serializeUser(user);
+  }
+  private serializeUser<T extends { credits: bigint }>(user: T) {
+    return {
+      ...user,
+      credits: Number(user.credits),
+    };
   }
   public async getme(payload: getMetype) {
     const { userId } = await getMeDto.parseAsync(payload);
-    const [user] = await db
+    const [row] = await db
       .select()
       .from(users)
       .leftJoin(auths, eq(auths.userId, userId))
       .where(eq(users.userId, userId));
 
-    if (!user) {
+    if (!row) {
       throw new AppError("NOT_FOUND", "user not found");
     }
-    return { ...user };
+    return {
+      ...row,
+      users: this.serializeUser(row.users),
+    };
   }
 
   public async loginWithEmailAndPassword(
@@ -162,7 +171,7 @@ class AuthServices {
         lastLoginAt: auth.lastLoginAt,
       })
       .where(eq(auths.userId, user.userId));
-    return { user };
+    return { user: this.serializeUser(user) };
   }
 
   public async forgotPassword(payload: forgotPasswordType) {

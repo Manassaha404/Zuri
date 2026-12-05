@@ -7,7 +7,8 @@ import { MessageBubble } from "./MessageBubble";
 import { ChatComposer } from "./ChatComposer";
 import { ConnectorsModal } from "./ConnectorsModal";
 import { AgentInterruptCard } from "./AgentInterruptCard";
-import { Sparkles } from "lucide-react";
+import { Sparkles, Coins } from "lucide-react";
+import { useCreditsStore } from "@/store/creditsStore";
 import { ZuriAvatar } from "@/components/ui/avatar-logo/ZuriAvatar";
 import { useAgent } from "@/hook/agent/useAgent";
 import { useAgentUpload } from "@/hook/agent/useAgentUpload";
@@ -23,6 +24,7 @@ interface ChatInterfaceProps {
   darkMode: boolean;
   onPinMessage: (title: string) => void;
   userName?: string;
+  onOpenCredits?: () => void;
 }
 
 export function ChatInterface({
@@ -30,6 +32,7 @@ export function ChatInterface({
   darkMode,
   onPinMessage,
   userName = "alex",
+  onOpenCredits,
 }: ChatInterfaceProps) {
   const agent = useAgent();
   const {
@@ -310,8 +313,22 @@ export function ChatInterface({
                   ariaLabel="Zuri"
                 />
               </div>
-              <div className="ai-body">
+              <div className="ai-body space-y-2">
                 <p className="text-red-500 text-sm">{agent.error}</p>
+                {agent.error.toLowerCase().includes("credit") && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenCredits
+                        ? onOpenCredits()
+                        : useCreditsStore.getState().openModal()
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#3b82f6] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2563eb] transition-colors"
+                  >
+                    <Coins size={13} />
+                    <span>Buy Credits</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
