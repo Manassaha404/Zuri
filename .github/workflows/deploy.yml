@@ -46,42 +46,45 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Write env files on EC2
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Prepare and validate env files
+        env:
+          API_ENV_FILE: ${{ secrets.API_ENV_FILE }}
+          SOCKET_ENV_FILE: ${{ secrets.SOCKET_ENV_FILE }}
+          WEB_ENV_FILE: ${{ secrets.WEB_ENV_FILE }}
+          MCP_ENV_FILE: ${{ secrets.MCP_ENV_FILE }}
+        run: |
+          set -euo pipefail
+          mkdir -p .deploy-env
+
+          write_env_file() {
+            local target="$1"
+            local content="$2"
+            printf '%s\n' "$content" | tr -d '\r' > "$target"
+
+            # Validate: every non-empty, non-comment line must look like KEY=value
+            if grep -vE '^\s*(#.*)?$' "$target" | grep -vE '^\s*[A-Za-z_][A-Za-z0-9_]*=' > /dev/null; then
+              echo "ERROR: $target contains a line that is not KEY=value at line(s):"
+              grep -nE -v '^\s*(#.*)?$|^\s*[A-Za-z_][A-Za-z0-9_]*=' "$target" | cut -d: -f1
+              exit 1
+            fi
+          }
+
+          write_env_file .deploy-env/api.env    "$API_ENV_FILE"
+          write_env_file .deploy-env/socket.env "$SOCKET_ENV_FILE"
+          write_env_file .deploy-env/web.env    "$WEB_ENV_FILE"
+          write_env_file .deploy-env/mcp.env    "$MCP_ENV_FILE"
+
+          echo "Env files prepared and validated successfully."
+
+      - name: Copy env files to EC2
+        uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            set -euo pipefail
-            mkdir -p ~/zuri/env
-
-            write_env_file() {
-              local target="$1"
-              local content="$2"
-              # Write to a temp file first so a bad write never clobbers the last-good file
-              local tmp
-              tmp="$(mktemp)"
-              printf '%s\n' "$content" > "$tmp"
-
-              # Validate: every non-empty, non-comment line must look like KEY=value
-              if grep -vE '^\s*(#.*)?$' "$tmp" | grep -vE '^[A-Za-z_][A-Za-z0-9_]*=' > /dev/null; then
-                echo "ERROR: $target contains a line that is not KEY=value:"
-                grep -vE '^\s*(#.*)?$' "$tmp" | grep -vE '^[A-Za-z_][A-Za-z0-9_]*=' || true
-                rm -f "$tmp"
-                exit 1
-              fi
-
-              mv "$tmp" "$target"
-              chmod 600 "$target"
-            }
-
-            write_env_file ~/zuri/env/api.env     "${{ secrets.API_ENV_FILE }}"
-            write_env_file ~/zuri/env/socket.env  "${{ secrets.SOCKET_ENV_FILE }}"
-            write_env_file ~/zuri/env/web.env     "${{ secrets.WEB_ENV_FILE }}"
-            write_env_file ~/zuri/env/mcp.env     "${{ secrets.MCP_ENV_FILE }}"
-
-            echo "Env files written and validated successfully."
+          source: ".deploy-env/*"
+          strip_components: 1
+          target: "~/zuri/env"
 
       - name: Copy compose files to EC2
         uses: appleboy/scp-action@v0.1.7
@@ -101,6 +104,7 @@ jobs:
           script: |
             set -euo pipefail
             cd ~/zuri
+            chmod 600 ~/zuri/env/*.env
 
             export DOCKERHUB_USERNAME=${{ secrets.DOCKERHUB_USERNAME }}
             export TAG=${{ github.sha }}
