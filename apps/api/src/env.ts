@@ -27,6 +27,8 @@ const envSchema = z.object({
   JWT_ACCESS_TOKEN_EXPIRY: z.string(),
   JWT_REFRESH_TOKEN_EXPIRY: z.string(),
   MCP_SERVER_URL: z.string().default("http://localhost:9000/mcp"),
+  RAZORPAY_KEY_ID: z.string(),
+  RAZORPAY_KEY_SECRET: z.string(),
 });
 
 function createEnv(env: NodeJS.ProcessEnv) {

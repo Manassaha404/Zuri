@@ -4,8 +4,10 @@ import {
   varchar,
   timestamp,
   uniqueIndex,
+  bigint,
+  check,
 } from "drizzle-orm/pg-core";
-
+import { sql } from "..";
 export const users = pgTable(
   "users",
   {
@@ -15,8 +17,7 @@ export const users = pgTable(
     username: varchar("username", { length: 255 }).notNull().unique(),
     email: varchar("email", { length: 255 }).notNull().unique(),
     avatarUrl: varchar("avatar_url", { length: 512 }),
-    accessToken: varchar("access_token", { length: 255 }),
-    refreshToken: varchar("refresh_token", { length: 255 }),
+    credits: bigint("credits", { mode: "bigint" }).notNull().default(0n),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -26,5 +27,6 @@ export const users = pgTable(
   (users) => [
     uniqueIndex("user_email_idx").on(users.email),
     uniqueIndex("user_username_idx").on(users.username),
+    check("credits_non_negative", sql`${users.credits} >= 0`),
   ],
 );

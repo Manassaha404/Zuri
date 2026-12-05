@@ -255,14 +255,6 @@ class AuthServices {
         refreshToken: hashedRefreshToken,
       })
       .where(eq(auths.userId, userId));
-
-    await db
-      .update(users)
-      .set({
-        accessToken: hashedAccessToken,
-        refreshToken: hashedRefreshToken,
-      })
-      .where(eq(users.userId, userId));
   }
 
   public async clearUserTokens(userId: string): Promise<void> {
@@ -273,14 +265,6 @@ class AuthServices {
         refreshToken: null,
       })
       .where(eq(auths.userId, userId));
-
-    await db
-      .update(users)
-      .set({
-        accessToken: null,
-        refreshToken: null,
-      })
-      .where(eq(users.userId, userId));
   }
 
   public async verifyUserAccessToken(
@@ -294,15 +278,7 @@ class AuthServices {
       .from(auths)
       .where(eq(auths.userId, userId));
 
-    let dbToken = auth?.accessToken;
-    if (!dbToken) {
-      const [user] = await db
-        .select({ accessToken: users.accessToken })
-        .from(users)
-        .where(eq(users.userId, userId));
-      dbToken = user?.accessToken;
-    }
-
+    const dbToken = auth?.accessToken;
     if (!dbToken) return false;
     return await compareToken(accessToken, dbToken);
   }
@@ -318,15 +294,7 @@ class AuthServices {
       .from(auths)
       .where(eq(auths.userId, userId));
 
-    let dbToken = auth?.refreshToken;
-    if (!dbToken) {
-      const [user] = await db
-        .select({ refreshToken: users.refreshToken })
-        .from(users)
-        .where(eq(users.userId, userId));
-      dbToken = user?.refreshToken;
-    }
-
+    const dbToken = auth?.refreshToken;
     if (!dbToken) return false;
     return await compareToken(refreshToken, dbToken);
   }

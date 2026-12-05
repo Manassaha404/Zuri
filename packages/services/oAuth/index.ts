@@ -130,17 +130,6 @@ class OauthService {
         .set(updateData)
         .where(eq(auths.authId, existingAuth.authId));
 
-      if (hashedAccessToken || hashedAppRefreshToken) {
-        const userUpdateData: Record<string, any> = {};
-        if (hashedAccessToken) userUpdateData.accessToken = hashedAccessToken;
-        if (hashedAppRefreshToken)
-          userUpdateData.refreshToken = hashedAppRefreshToken;
-        await db
-          .update(users)
-          .set(userUpdateData)
-          .where(eq(users.userId, existingAuth.userId));
-      }
-
       return { userId: existingAuth.userId, isNewUser: false };
     }
 
@@ -185,17 +174,6 @@ class OauthService {
         });
       }
 
-      if (hashedAccessToken || hashedAppRefreshToken) {
-        const userUpdateData: Record<string, any> = {};
-        if (hashedAccessToken) userUpdateData.accessToken = hashedAccessToken;
-        if (hashedAppRefreshToken)
-          userUpdateData.refreshToken = hashedAppRefreshToken;
-        await db
-          .update(users)
-          .set(userUpdateData)
-          .where(eq(users.userId, existingUser.userId));
-      }
-
       return {
         userId: existingUser.userId,
         isNewUser: false,
@@ -216,8 +194,6 @@ class OauthService {
           username,
           email: googleUser.email,
           avatarUrl: googleUser.picture ?? null,
-          accessToken: hashedAccessToken,
-          refreshToken: hashedAppRefreshToken,
         })
         .returning();
       if (!newUser) {
@@ -264,14 +240,6 @@ class OauthService {
         refreshToken: hashedRefreshToken,
       })
       .where(eq(auths.userId, userId));
-
-    await db
-      .update(users)
-      .set({
-        accessToken: hashedAccessToken,
-        refreshToken: hashedRefreshToken,
-      })
-      .where(eq(users.userId, userId));
   }
 }
 
