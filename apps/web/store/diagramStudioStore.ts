@@ -10,11 +10,81 @@ import {
   VersionSnapshot,
   AnchorSide,
   ConnectorRouting,
+  ArrowheadType,
+  StrokeStyle,
+  TextAlign,
 } from "@/components/notes/diagrams/canvas-studio/types";
 import {
   calculateSmartGuides,
   getClosestAnchor,
 } from "@/components/notes/diagrams/canvas-studio/geometry";
+
+export interface DefaultElementStyles {
+  // Shape & general defaults
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  strokeStyle: StrokeStyle;
+  textColor: string;
+  fontSize: number;
+  textAlign: TextAlign;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+
+  // Connector defaults
+  connectorStroke: string;
+  connectorStrokeWidth: number;
+  connectorStrokeStyle: StrokeStyle;
+  connectorRouting: ConnectorRouting;
+  connectorEndArrow: ArrowheadType;
+
+  // Straight line defaults
+  lineStroke: string;
+  lineStrokeWidth: number;
+  lineStrokeStyle: StrokeStyle;
+
+  // Freehand pen defaults
+  penStroke: string;
+  penStrokeWidth: number;
+  penStrokeStyle: StrokeStyle;
+
+  // Sticky note defaults
+  stickyFill: string;
+  stickyStroke: string;
+  stickyTextColor: string;
+}
+
+const INITIAL_DEFAULT_STYLES: DefaultElementStyles = {
+  fill: "transparent",
+  stroke: "var(--i)",
+  strokeWidth: 2,
+  strokeStyle: "solid",
+  textColor: "var(--i)",
+  fontSize: 18,
+  textAlign: "center",
+  bold: false,
+  italic: false,
+  underline: false,
+
+  connectorStroke: "#3b82f6",
+  connectorStrokeWidth: 2,
+  connectorStrokeStyle: "solid",
+  connectorRouting: "curved",
+  connectorEndArrow: "arrow",
+
+  lineStroke: "var(--i)",
+  lineStrokeWidth: 2,
+  lineStrokeStyle: "solid",
+
+  penStroke: "var(--i)",
+  penStrokeWidth: 3,
+  penStrokeStyle: "solid",
+
+  stickyFill: "#fef08a",
+  stickyStroke: "#facc15",
+  stickyTextColor: "#111111",
+};
 
 export interface StudioState {
   // Document state
@@ -83,6 +153,9 @@ export interface StudioState {
 
   // Versioning
   versionHistory: VersionSnapshot[];
+
+  // Default element styles (updated when user changes settings)
+  defaultStyles: DefaultElementStyles;
 
   // Actions - View
   setPan: (panX: number, panY: number) => void;
@@ -220,6 +293,7 @@ export const useDiagramStudioStore = create<StudioState>()(
       redoStack: [],
       clipboard: [],
       versionHistory: [],
+      defaultStyles: INITIAL_DEFAULT_STYLES,
 
       // View
       setPan: (panX, panY) => set({ panX, panY }),
@@ -343,7 +417,7 @@ export const useDiagramStudioStore = create<StudioState>()(
       // Elements CRUD
       addElement: (element) => {
         get().pushUndo();
-        const { elements, selectedShapeType } = get();
+        const { elements, selectedShapeType, defaultStyles } = get();
         const id = `el-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const maxZ = elements.reduce(
           (max, el) => Math.max(max, el.zIndex || 0),
@@ -359,16 +433,19 @@ export const useDiagramStudioStore = create<StudioState>()(
           height: element.height || 70,
           rotation: 0,
           zIndex: maxZ + 1,
-          fill: element.fill || "transparent",
-          stroke: element.stroke || "var(--i)",
-          strokeWidth: element.strokeWidth || 2,
-          strokeStyle: element.strokeStyle || "solid",
-          cornerRadius: element.cornerRadius || 8,
-          text: element.text || "",
-          textColor: element.textColor || "var(--i)",
-          fontSize: element.fontSize || 18,
-          textAlign: element.textAlign || "center",
-          verticalAlign: element.verticalAlign || "middle",
+          fill: element.fill ?? defaultStyles.fill,
+          stroke: element.stroke ?? defaultStyles.stroke,
+          strokeWidth: element.strokeWidth ?? defaultStyles.strokeWidth,
+          strokeStyle: element.strokeStyle ?? defaultStyles.strokeStyle,
+          cornerRadius: element.cornerRadius ?? 8,
+          text: element.text ?? "",
+          textColor: element.textColor ?? defaultStyles.textColor,
+          fontSize: element.fontSize ?? defaultStyles.fontSize,
+          textAlign: element.textAlign ?? defaultStyles.textAlign,
+          verticalAlign: element.verticalAlign ?? "middle",
+          bold: element.bold ?? defaultStyles.bold,
+          italic: element.italic ?? defaultStyles.italic,
+          underline: element.underline ?? defaultStyles.underline,
           ...element,
         };
 
@@ -391,8 +468,87 @@ export const useDiagramStudioStore = create<StudioState>()(
 
       updateSelectedElements: (updates) => {
         get().pushUndo();
-        const { selectedIds } = get();
+        const { selectedIds, elements, defaultStyles } = get();
+        const selectedEls = elements.filter(
+          (el) => selectedIds.includes(el.id) && !el.isLocked,
+        );
+        const primary = selectedEls[0];
+
+        // Sync changed style properties into defaultStyles for future elements
+        const nextDefaults: DefaultElementStyles = { ...defaultStyles };
+        if (primary) {
+          if (primary.type === "connector") {
+            const isStraightPlainLine =
+              primary.routing === "straight" &&
+              (primary.endArrow === "none" || !primary.endArrow);
+            if (isStraightPlainLine) {
+              if (updates.stroke !== undefined)
+                nextDefaults.lineStroke = updates.stroke;
+              if (updates.strokeWidth !== undefined)
+                nextDefaults.lineStrokeWidth = updates.strokeWidth;
+              if (updates.strokeStyle !== undefined)
+                nextDefaults.lineStrokeStyle = updates.strokeStyle;
+            } else {
+              if (updates.stroke !== undefined)
+                nextDefaults.connectorStroke = updates.stroke;
+              if (updates.strokeWidth !== undefined)
+                nextDefaults.connectorStrokeWidth = updates.strokeWidth;
+              if (updates.strokeStyle !== undefined)
+                nextDefaults.connectorStrokeStyle = updates.strokeStyle;
+            }
+            if (updates.routing !== undefined)
+              nextDefaults.connectorRouting = updates.routing;
+            if (updates.endArrow !== undefined)
+              nextDefaults.connectorEndArrow = updates.endArrow;
+          } else if (primary.type === "freehand") {
+            if (updates.stroke !== undefined)
+              nextDefaults.penStroke = updates.stroke;
+            if (updates.strokeWidth !== undefined)
+              nextDefaults.penStrokeWidth = updates.strokeWidth;
+            if (updates.strokeStyle !== undefined)
+              nextDefaults.penStrokeStyle = updates.strokeStyle;
+          } else if (primary.type === "sticky_note") {
+            if (updates.fill !== undefined)
+              nextDefaults.stickyFill = updates.fill;
+            if (updates.stroke !== undefined)
+              nextDefaults.stickyStroke = updates.stroke;
+            if (updates.textColor !== undefined)
+              nextDefaults.stickyTextColor = updates.textColor;
+            if (updates.fontSize !== undefined)
+              nextDefaults.fontSize = updates.fontSize;
+            if (updates.textAlign !== undefined)
+              nextDefaults.textAlign = updates.textAlign;
+            if (updates.bold !== undefined) nextDefaults.bold = updates.bold;
+            if (updates.italic !== undefined)
+              nextDefaults.italic = updates.italic;
+            if (updates.underline !== undefined)
+              nextDefaults.underline = updates.underline;
+          } else {
+            if (primary.type !== "text") {
+              if (updates.fill !== undefined) nextDefaults.fill = updates.fill;
+              if (updates.stroke !== undefined)
+                nextDefaults.stroke = updates.stroke;
+              if (updates.strokeWidth !== undefined)
+                nextDefaults.strokeWidth = updates.strokeWidth;
+              if (updates.strokeStyle !== undefined)
+                nextDefaults.strokeStyle = updates.strokeStyle;
+            }
+            if (updates.textColor !== undefined)
+              nextDefaults.textColor = updates.textColor;
+            if (updates.fontSize !== undefined)
+              nextDefaults.fontSize = updates.fontSize;
+            if (updates.textAlign !== undefined)
+              nextDefaults.textAlign = updates.textAlign;
+            if (updates.bold !== undefined) nextDefaults.bold = updates.bold;
+            if (updates.italic !== undefined)
+              nextDefaults.italic = updates.italic;
+            if (updates.underline !== undefined)
+              nextDefaults.underline = updates.underline;
+          }
+        }
+
         set((state) => ({
+          defaultStyles: nextDefaults,
           elements: state.elements.map((el) =>
             selectedIds.includes(el.id) && !el.isLocked
               ? { ...el, ...updates }
@@ -525,6 +681,7 @@ export const useDiagramStudioStore = create<StudioState>()(
         const width = Math.max(1, Math.abs(endX - startX));
         const height = Math.max(1, Math.abs(endY - startY));
 
+        const { defaultStyles } = get();
         const isStraightLine =
           connectorDraft.routing === "straight" || get().activeTool === "line";
 
@@ -538,9 +695,15 @@ export const useDiagramStudioStore = create<StudioState>()(
           rotation: 0,
           zIndex: 0,
           fill: "none",
-          stroke: isStraightLine ? "var(--i)" : "#3b82f6",
-          strokeWidth: 2,
-          strokeStyle: "solid",
+          stroke: isStraightLine
+            ? defaultStyles.lineStroke
+            : defaultStyles.connectorStroke,
+          strokeWidth: isStraightLine
+            ? defaultStyles.lineStrokeWidth
+            : defaultStyles.connectorStrokeWidth,
+          strokeStyle: isStraightLine
+            ? defaultStyles.lineStrokeStyle
+            : defaultStyles.connectorStrokeStyle,
           from: hasFrom
             ? {
                 id: connectorDraft.fromId!,
@@ -553,9 +716,11 @@ export const useDiagramStudioStore = create<StudioState>()(
             : { id: "", side: "left", point: { x: endX, y: endY } },
           routing: isStraightLine
             ? "straight"
-            : connectorDraft.routing || "curved",
+            : defaultStyles.connectorRouting ||
+              connectorDraft.routing ||
+              "curved",
           startArrow: "none",
-          endArrow: isStraightLine ? "none" : "arrow",
+          endArrow: isStraightLine ? "none" : defaultStyles.connectorEndArrow,
         };
 
         set({
@@ -630,6 +795,7 @@ export const useDiagramStudioStore = create<StudioState>()(
           }
         }
 
+        const { defaultStyles } = get();
         const newTargetId = `el-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const newShape: DiagramElement = {
           id: newTargetId,
@@ -640,16 +806,19 @@ export const useDiagramStudioStore = create<StudioState>()(
           height: targetH,
           rotation: 0,
           zIndex: (source.zIndex || 1) + 1,
-          fill: "transparent",
-          stroke: "var(--i)",
-          strokeWidth: 2,
-          strokeStyle: "solid",
+          fill: defaultStyles.fill,
+          stroke: defaultStyles.stroke,
+          strokeWidth: defaultStyles.strokeWidth,
+          strokeStyle: defaultStyles.strokeStyle,
           cornerRadius: 8,
           text: "",
-          textColor: "var(--i)",
-          fontSize: 18,
-          textAlign: "center",
+          textColor: defaultStyles.textColor,
+          fontSize: defaultStyles.fontSize,
+          textAlign: defaultStyles.textAlign,
           verticalAlign: "middle",
+          bold: defaultStyles.bold,
+          italic: defaultStyles.italic,
+          underline: defaultStyles.underline,
         };
 
         const newConnId = `conn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -663,14 +832,14 @@ export const useDiagramStudioStore = create<StudioState>()(
           rotation: 0,
           zIndex: 0,
           fill: "none",
-          stroke: "#3b82f6",
-          strokeWidth: 2,
-          strokeStyle: "solid",
+          stroke: defaultStyles.connectorStroke,
+          strokeWidth: defaultStyles.connectorStrokeWidth,
+          strokeStyle: defaultStyles.connectorStrokeStyle,
           from: { id: source.id, side: sourceSide },
           to: { id: newTargetId, side: targetSide },
-          routing: "curved",
+          routing: defaultStyles.connectorRouting,
           startArrow: "none",
-          endArrow: "arrow",
+          endArrow: defaultStyles.connectorEndArrow,
         };
 
         set({
@@ -696,7 +865,7 @@ export const useDiagramStudioStore = create<StudioState>()(
         );
       },
       finishFreehand: () => {
-        const { freehandDraft, elements } = get();
+        const { freehandDraft, elements, defaultStyles } = get();
         if (!freehandDraft || freehandDraft.points.length < 2) {
           set({ freehandDraft: null });
           return;
@@ -726,17 +895,16 @@ export const useDiagramStudioStore = create<StudioState>()(
           rotation: 0,
           zIndex: elements.length + 1,
           fill: "none",
-          stroke: "var(--i)",
-          strokeWidth: 3,
-          strokeStyle: "solid",
+          stroke: defaultStyles.penStroke,
+          strokeWidth: defaultStyles.penStrokeWidth,
+          strokeStyle: defaultStyles.penStrokeStyle,
           points: freehandDraft.points,
         };
 
         set({
           elements: [...elements, newEl],
           freehandDraft: null,
-          selectedIds: [id],
-          activeTool: "select",
+          selectedIds: [],
         });
       },
 
@@ -1084,6 +1252,7 @@ export const useDiagramStudioStore = create<StudioState>()(
         versionHistory: state.versionHistory,
         showGrid: state.showGrid,
         snapToGrid: state.snapToGrid,
+        defaultStyles: state.defaultStyles,
       }),
       onRehydrateStorage: () => (state) => {
         if (state && state.elements) {

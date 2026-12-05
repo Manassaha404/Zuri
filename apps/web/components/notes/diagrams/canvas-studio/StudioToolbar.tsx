@@ -1,7 +1,8 @@
 "use client";
 
 // Comprehensive floating/top toolbar for visual diagram studio
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useDiagramStudioStore } from "@/store/diagramStudioStore";
 import { CanvasTool, ElementType } from "./types";
 import {
@@ -60,6 +61,11 @@ export function StudioToolbar({
   } = useDiagramStudioStore();
 
   const [isShapeMenuOpen, setIsShapeMenuOpen] = useState(false);
+  const [shapeMenuPos, setShapeMenuPos] = useState<{
+    top: number;
+    left: number;
+  }>({ top: 0, left: 0 });
+  const shapesBtnRef = useRef<HTMLButtonElement>(null);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
 
   const SHAPE_CATEGORIES = [
@@ -172,8 +178,23 @@ export function StudioToolbar({
         {/* Shapes Menu Dropdown (S) */}
         <div className="relative">
           <button
+            ref={shapesBtnRef}
             type="button"
-            onClick={() => setIsShapeMenuOpen(!isShapeMenuOpen)}
+            onClick={() => {
+              if (!isShapeMenuOpen && shapesBtnRef.current) {
+                const rect = shapesBtnRef.current.getBoundingClientRect();
+                const menuWidth = 288; // w-72
+                const clampedLeft = Math.max(
+                  8,
+                  Math.min(rect.left, window.innerWidth - menuWidth - 8),
+                );
+                setShapeMenuPos({
+                  top: rect.bottom + 8,
+                  left: clampedLeft,
+                });
+              }
+              setIsShapeMenuOpen(!isShapeMenuOpen);
+            }}
             className={`flex h-8 items-center gap-1 rounded-xl px-2.5 transition-colors ${
               activeTool === "shape"
                 ? "bg-[var(--p)] text-[var(--pt)] font-semibold shadow-2xs"
@@ -186,46 +207,55 @@ export function StudioToolbar({
             <ChevronDown className="h-3 w-3" />
           </button>
 
-          {isShapeMenuOpen && (
-            <>
-              <div
-                className="fixed inset-0 z-40"
-                onClick={() => setIsShapeMenuOpen(false)}
-              />
-              <div className="absolute left-0 top-10 z-50 w-72 max-h-[75vh] overflow-y-auto styled-scrollbar rounded-2xl border border-[var(--h)] bg-[var(--bg)] p-3 shadow-2xl space-y-3 animate-in fade-in-0">
-                {SHAPE_CATEGORIES.map((cat) => (
-                  <div key={cat.name} className="space-y-1.5">
-                    <div className="text-[10px] font-bold text-[var(--m)] uppercase tracking-wider px-1">
-                      {cat.name}
+          {isShapeMenuOpen &&
+            typeof document !== "undefined" &&
+            createPortal(
+              <>
+                <div
+                  className="fixed inset-0 z-[99]"
+                  onClick={() => setIsShapeMenuOpen(false)}
+                />
+                <div
+                  style={{
+                    top: shapeMenuPos.top,
+                    left: shapeMenuPos.left,
+                  }}
+                  className="fixed z-[100] w-72 max-h-[75vh] overflow-y-auto styled-scrollbar rounded-2xl border border-[var(--h)] bg-[var(--bg)] p-3 shadow-2xl space-y-3 animate-in fade-in-0"
+                >
+                  {SHAPE_CATEGORIES.map((cat) => (
+                    <div key={cat.name} className="space-y-1.5">
+                      <div className="text-[10px] font-bold text-[var(--m)] uppercase tracking-wider px-1">
+                        {cat.name}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1">
+                        {cat.shapes.map((item) => {
+                          const IconComponent = item.icon;
+                          const isCurrent = selectedShapeType === item.type;
+                          return (
+                            <button
+                              key={item.type}
+                              type="button"
+                              onClick={() =>
+                                handleSelectShape(item.type as ElementType)
+                              }
+                              className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-left transition-colors ${
+                                isCurrent
+                                  ? "bg-[var(--s)] text-[var(--i)] font-semibold border border-[var(--h)]"
+                                  : "text-[var(--b)] hover:bg-[var(--s)]"
+                              }`}
+                            >
+                              <IconComponent className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                              <span className="truncate">{item.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-1">
-                      {cat.shapes.map((item) => {
-                        const IconComponent = item.icon;
-                        const isCurrent = selectedShapeType === item.type;
-                        return (
-                          <button
-                            key={item.type}
-                            type="button"
-                            onClick={() =>
-                              handleSelectShape(item.type as ElementType)
-                            }
-                            className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-left transition-colors ${
-                              isCurrent
-                                ? "bg-[var(--s)] text-[var(--i)] font-semibold border border-[var(--h)]"
-                                : "text-[var(--b)] hover:bg-[var(--s)]"
-                            }`}
-                          >
-                            <IconComponent className="h-3.5 w-3.5 text-blue-500 shrink-0" />
-                            <span className="truncate">{item.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+                  ))}
+                </div>
+              </>,
+              document.body,
+            )}
         </div>
 
         {/* Straight Line (L) */}

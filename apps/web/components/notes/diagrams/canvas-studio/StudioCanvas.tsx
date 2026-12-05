@@ -88,6 +88,7 @@ export function StudioCanvas({
     freehandDraft,
     smartGuides,
     selectionBox,
+    defaultStyles,
     setPan,
     setZoom,
     setActiveTool,
@@ -598,11 +599,11 @@ export function StudioCanvas({
         y: pt.y - 90,
         width: 180,
         height: 180,
-        fill: "#fef08a",
-        stroke: "#facc15",
+        fill: defaultStyles.stickyFill,
+        stroke: defaultStyles.stickyStroke,
         text: "",
-        textColor: "#111111",
-        fontSize: 18,
+        textColor: defaultStyles.stickyTextColor,
+        fontSize: defaultStyles.fontSize,
       });
       setSelectedIds([newEl.id]);
       setEditingElementId(newEl.id);
@@ -1114,10 +1115,9 @@ export function StudioCanvas({
       setHoveredAnchor(null);
     }
 
-    // 2. Finish Drawing Freehand
+    // 2. Finish Drawing Freehand (stay on pen tool until user switches)
     if (mode === "drawing-freehand") {
       finishFreehand();
-      setActiveTool("select");
     }
 
     // 3. Finish Drawing New Shape or Text Box
@@ -1138,9 +1138,6 @@ export function StudioCanvas({
           y: minY,
           width: finalW,
           height: finalH,
-          fill: "transparent",
-          stroke: "var(--i)",
-          strokeWidth: 2,
         });
 
         setSelectedIds([newEl.id]);
@@ -1167,7 +1164,6 @@ export function StudioCanvas({
           fill: "transparent",
           stroke: "transparent",
           text: "",
-          textColor: "var(--i)",
           fontSize: initialFontSize,
         });
 
@@ -1192,12 +1188,7 @@ export function StudioCanvas({
         y: minY,
         width: finalW,
         height: finalH,
-        fill: "transparent",
-        stroke: "var(--i)",
-        strokeWidth: 2,
         text: "",
-        textColor: "var(--i)",
-        fontSize: 18,
       });
 
       setSelectedIds([newEl.id]);
@@ -1272,8 +1263,6 @@ export function StudioCanvas({
       fill: "transparent",
       stroke: "transparent",
       text: "",
-      textColor: "var(--i)",
-      fontSize: 18,
     });
     setSelectedIds([newEl.id]);
     setEditingElementId(newEl.id);
@@ -1529,8 +1518,15 @@ export function StudioCanvas({
     return (
       <path
         d={d}
-        stroke="var(--i)"
-        strokeWidth={3}
+        stroke={defaultStyles.penStroke}
+        strokeWidth={defaultStyles.penStrokeWidth}
+        strokeDasharray={
+          defaultStyles.penStrokeStyle === "dashed"
+            ? "6 4"
+            : defaultStyles.penStrokeStyle === "dotted"
+              ? "2 4"
+              : undefined
+        }
         fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
