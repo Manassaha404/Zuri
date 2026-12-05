@@ -297,11 +297,11 @@ export function MemoryModal({ isOpen, onClose }: MemoryModalProps) {
         </div>
 
         {/* Category Tabs */}
-        <div className="px-3 sm:px-5 pt-3 pb-2 border-b border-[var(--h)] grid grid-cols-5 gap-1 sm:gap-1.5">
+        <div className="px-3 sm:px-5 pt-3 pb-2 border-b border-[var(--h)] flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5">
           <button
             type="button"
             onClick={() => setActiveTab("all")}
-            className={`px-1.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 shrink-0 sm:min-w-0 ${
               activeTab === "all"
                 ? "bg-[var(--i)] text-[var(--bg)]"
                 : "text-[var(--m)] hover:text-[var(--i)] hover:bg-[var(--s)]"
@@ -330,7 +330,7 @@ export function MemoryModal({ isOpen, onClose }: MemoryModalProps) {
                 type="button"
                 onClick={() => setActiveTab(branch)}
                 title={config.fullLabel}
-                className={`px-1.5 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 shrink-0 sm:min-w-0 ${
                   isActive
                     ? "bg-[var(--i)] text-[var(--bg)]"
                     : "text-[var(--m)] hover:text-[var(--i)] hover:bg-[var(--s)]"

@@ -96,7 +96,7 @@ export function DiagramStudioApp({
         <QuickAddPopover />
 
         {/* Floating Overview MiniMap in Bottom-Right */}
-        <div className="absolute bottom-4 right-4 z-20">
+        <div className="hidden sm:block absolute bottom-4 right-4 z-20">
           <MiniMap
             viewportWidth={viewportDims.width}
             viewportHeight={viewportDims.height}
@@ -105,7 +105,7 @@ export function DiagramStudioApp({
 
         {/* Right Dock Properties & Styling Panel (shown when elements selected) */}
         {selectedIds.length > 0 && (
-          <div className="absolute top-16 right-4 bottom-4 z-40 flex pointer-events-none">
+          <div className="absolute inset-x-2 bottom-2 top-auto sm:inset-x-auto sm:top-16 sm:right-4 sm:bottom-4 z-40 flex pointer-events-none">
             <PropertiesPanel />
           </div>
         )}

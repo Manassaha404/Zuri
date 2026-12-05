@@ -70,7 +70,7 @@ export function FitnessHeader({ onOpenCalculators }: FitnessHeaderProps) {
   ];
 
   return (
-    <header className="flex flex-col gap-5 bg-[var(--surface-card)] border border-[var(--h)] rounded-2xl p-5 shadow-xs">
+    <header className="flex flex-col gap-4 sm:gap-5 bg-[var(--surface-card)] border border-[var(--h)] rounded-2xl p-4 sm:p-5 shadow-xs">
       {/* Top Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--h)]">
         <div className="flex items-center gap-3">

@@ -92,7 +92,7 @@ export function StudioToolbar({
   };
 
   return (
-    <div className="absolute top-3 inset-x-4 z-40 flex items-center justify-between pointer-events-none gap-2 select-none">
+    <div className="absolute top-3 inset-x-2 sm:inset-x-4 z-40 flex flex-wrap items-center justify-between pointer-events-none gap-2 select-none">
       {/* Left: Document Title */}
       <div className="flex items-center gap-2 rounded-2xl border border-[var(--h)] bg-[var(--bg)]/95 backdrop-blur-md px-3 py-1.5 shadow-md pointer-events-auto">
         {/* Title editing */}
@@ -136,7 +136,7 @@ export function StudioToolbar({
       </div>
 
       {/* Center: Primary Tools Rail */}
-      <div className="flex items-center rounded-2xl border border-[var(--h)] bg-[var(--bg)]/95 backdrop-blur-md p-1.5 shadow-lg pointer-events-auto gap-0.5 text-xs">
+      <div className="flex items-center max-w-full overflow-x-auto no-scrollbar rounded-2xl border border-[var(--h)] bg-[var(--bg)]/95 backdrop-blur-md p-1.5 shadow-lg pointer-events-auto gap-0.5 text-xs order-3 lg:order-2">
         {/* Select Tool (V) */}
         <button
           type="button"

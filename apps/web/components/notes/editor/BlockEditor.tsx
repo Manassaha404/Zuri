@@ -117,7 +117,7 @@ export function BlockEditor() {
     <div className="flex-1 overflow-y-auto notes-scrollbar bg-[var(--bg)]">
       {/* Cover image */}
       {activeNotebook?.coverUrl && (
-        <div className="relative h-56 w-full overflow-hidden">
+        <div className="relative h-36 sm:h-56 w-full overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={activeNotebook.coverUrl}
@@ -130,7 +130,7 @@ export function BlockEditor() {
 
       {/* Editor canvas — generous width and padding for clear, spacious reading & writing */}
       <div
-        className="mx-auto max-w-5xl px-8 sm:px-16 pt-14 pb-80 transition-all"
+        className="mx-auto max-w-5xl px-4 sm:px-8 md:px-16 pt-8 sm:pt-14 pb-40 sm:pb-80 transition-all"
         onClick={handleCanvasClick}
       >
         {/* Page title — in-place editable heading with large clear typography */}
@@ -155,7 +155,7 @@ export function BlockEditor() {
               }
             }}
             data-placeholder="Untitled"
-            className="text-5xl sm:text-6xl font-black tracking-tight text-[var(--i)] cursor-text leading-[1.15] min-h-[1.2em] outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-[var(--m)]/30 empty:before:pointer-events-none mb-3"
+            className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-[var(--i)] cursor-text leading-[1.15] min-h-[1.2em] outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-[var(--m)]/30 empty:before:pointer-events-none mb-3 break-words"
           >
             {activePage.title}
           </h1>

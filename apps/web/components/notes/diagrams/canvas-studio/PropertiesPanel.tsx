@@ -73,7 +73,7 @@ export function PropertiesPanel() {
   const anyGrouped = selectedElements.some((el) => el.groupId);
 
   return (
-    <div className="pointer-events-auto flex flex-col w-76 max-h-full h-fit rounded-2xl border border-[var(--h)] bg-[var(--bg)]/95 backdrop-blur-md p-4 shadow-2xl space-y-4 text-xs animate-in slide-in-from-right-4 duration-150 select-none overflow-y-auto styled-scrollbar">
+    <div className="pointer-events-auto flex flex-col w-full sm:w-76 max-h-[45vh] sm:max-h-full h-fit rounded-2xl border border-[var(--h)] bg-[var(--bg)]/95 backdrop-blur-md p-3.5 sm:p-4 shadow-2xl space-y-4 text-xs animate-in slide-in-from-bottom-4 sm:slide-in-from-right-4 duration-150 select-none overflow-y-auto styled-scrollbar">
       {/* Header: Element Type & Count & Quick Actions */}
       <div className="flex items-center justify-between border-b border-[var(--h)] pb-2.5">
         <div className="flex items-center gap-1.5 truncate pr-1">

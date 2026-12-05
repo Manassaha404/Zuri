@@ -214,7 +214,7 @@ export function Sidebar({
 
   const isDark = darkMode !== undefined ? darkMode : storeDarkMode;
   const isSidebarOpen = mobileOpen !== undefined ? mobileOpen : sidebarOpen;
-  const collapsed = sidebarCollapsed;
+  const collapsed = !isMobile && sidebarCollapsed;
   const setCollapsed = setSidebarCollapsed;
 
   const handleToggleTheme = (e?: React.MouseEvent<HTMLElement>) => {
@@ -390,7 +390,7 @@ export function Sidebar({
 
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--h)] bg-[var(--s)] text-[var(--b)] transition-all duration-300 lg:sticky lg:top-0 lg:h-screen ${
-          collapsed ? "w-[72px]" : "w-[280px]"
+          collapsed ? "w-[72px]" : "w-[280px] max-w-[85vw]"
         } ${
           isMobile
             ? isSidebarOpen

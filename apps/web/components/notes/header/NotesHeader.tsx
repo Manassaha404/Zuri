@@ -18,6 +18,7 @@ import {
   Layers,
   Check,
   Loader2,
+  PanelLeft,
 } from "lucide-react";
 
 export function NotesHeader() {
@@ -33,6 +34,7 @@ export function NotesHeader() {
     lastSavedAt,
     openChapterFileDock,
     openPageDiagram,
+    setMobileSidebarOpen,
   } = useNotesStore();
 
   const { togglePinPage, archivePage } = useNotes();
@@ -45,9 +47,18 @@ export function NotesHeader() {
 
   if (!page) {
     return (
-      <header className="h-14 border-b border-[var(--h)] bg-[var(--bg)] px-6 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs text-[var(--m)]">
-          <span>{notebook?.title || "Notes"}</span>
+      <header className="h-14 border-b border-[var(--h)] bg-[var(--bg)] px-3 sm:px-6 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs text-[var(--m)] min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            className="lg:hidden flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--h)] bg-[var(--s)] text-[var(--i)] shrink-0"
+            title="Open notebooks"
+            aria-label="Open notebooks"
+          >
+            <PanelLeft className="h-4 w-4" />
+          </button>
+          <span className="truncate">{notebook?.title || "Notes"}</span>
         </div>
         <ThemeToggle
           darkMode={darkMode}
@@ -61,32 +72,43 @@ export function NotesHeader() {
 
   return (
     <>
-      <header className="h-15 shrink-0 border-b border-[var(--h)] bg-[var(--bg)] px-6 flex items-center justify-between z-10">
+      <header className="h-14 sm:h-15 shrink-0 border-b border-[var(--h)] bg-[var(--bg)] px-3 sm:px-6 flex items-center justify-between gap-2 z-10">
         {/* Left: Breadcrumbs */}
-        <div className="flex items-center gap-2 text-sm text-[var(--m)] min-w-0">
-          <div className="flex items-center gap-1.5 font-medium text-[var(--b)] shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-[var(--m)] min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            className="lg:hidden flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--h)] bg-[var(--s)] text-[var(--i)] shrink-0 mr-0.5"
+            title="Open notebooks"
+            aria-label="Open notebooks"
+          >
+            <PanelLeft className="h-4 w-4" />
+          </button>
+
+          <div className="hidden sm:flex items-center gap-1.5 font-medium text-[var(--b)] shrink-0">
             <BookOpen
               className="h-4 w-4"
               style={{ color: notebook?.color || "#3b82f6" }}
             />
-            <span>{notebook?.title}</span>
+            <span className="max-w-[120px] truncate">{notebook?.title}</span>
           </div>
 
-          <ChevronRight className="h-3.5 w-3.5 text-[var(--m)]/60 shrink-0" />
+          <ChevronRight className="hidden sm:block h-3.5 w-3.5 text-[var(--m)]/60 shrink-0" />
 
           {chapter && (
-            <div className="flex items-center gap-1.5 shrink-0 font-medium text-[var(--b)]">
-              <Folder
-                className="h-4 w-4"
-                style={{ color: chapter?.color || "#3b82f6" }}
-              />
-              <span>{chapter.title}</span>
-            </div>
+            <>
+              <div className="hidden md:flex items-center gap-1.5 shrink-0 font-medium text-[var(--b)]">
+                <Folder
+                  className="h-4 w-4"
+                  style={{ color: chapter?.color || "#3b82f6" }}
+                />
+                <span className="max-w-[140px] truncate">{chapter.title}</span>
+              </div>
+              <ChevronRight className="hidden md:block h-3.5 w-3.5 text-[var(--m)]/60 shrink-0" />
+            </>
           )}
 
-          <ChevronRight className="h-3.5 w-3.5 text-[var(--m)]/60 shrink-0" />
-
-          <span className="font-bold text-[var(--i)] truncate text-sm sm:text-base max-w-[200px] sm:max-w-[340px]">
+          <span className="font-bold text-[var(--i)] truncate text-sm sm:text-base max-w-[140px] sm:max-w-[260px] md:max-w-[340px]">
             {page.title}
           </span>
         </div>

@@ -26,7 +26,7 @@ import {
 import { useNotesTrash } from "@/hook/notes";
 
 export function NotesSidebar() {
-  const { darkMode, toggleTheme } = useUIStore();
+  const { darkMode, toggleTheme, isMobile } = useUIStore();
   const {
     notebooks,
     chapters,
@@ -38,6 +38,8 @@ export function NotesSidebar() {
     openTrash,
     openChapterModal,
     setActivePage,
+    isMobileSidebarOpen,
+    setMobileSidebarOpen,
   } = useNotesStore();
 
   const {
@@ -62,7 +64,7 @@ export function NotesSidebar() {
   const archivedCount =
     trashPages.length + trashChapters.length + trashNotebooks.length;
 
-  if (isCollapsed) {
+  if (!isMobile && isCollapsed) {
     return (
       <aside className="w-16 shrink-0 border-r border-[var(--h)] bg-[var(--s)] flex flex-col items-center py-5 justify-between transition-all select-none">
         <div className="flex flex-col items-center gap-3.5">
@@ -102,7 +104,23 @@ export function NotesSidebar() {
 
   return (
     <>
-      <aside className="w-80 sm:w-[340px] shrink-0 border-r border-[var(--h)] bg-[var(--s)] flex flex-col h-screen select-none">
+      {isMobile && isMobileSidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close notes sidebar"
+          onClick={() => setMobileSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
+        />
+      )}
+      <aside
+        className={`${
+          isMobile
+            ? `fixed inset-y-0 left-0 z-50 w-[280px] max-w-[85vw] shadow-2xl transition-transform duration-300 ${
+                isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full"
+              }`
+            : "w-72 xl:w-[320px] shrink-0 h-full"
+        } border-r border-[var(--h)] bg-[var(--s)] flex flex-col select-none`}
+      >
         {/* Top Header: Notebook selector & collapse */}
         <div className="p-3.5 border-b border-[var(--h)] flex items-center gap-2.5">
           <div className="flex-1 min-w-0">
@@ -110,7 +128,9 @@ export function NotesSidebar() {
           </div>
           <button
             type="button"
-            onClick={() => setIsCollapsed(true)}
+            onClick={() =>
+              isMobile ? setMobileSidebarOpen(false) : setIsCollapsed(true)
+            }
             className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m)] hover:bg-[var(--bg)] hover:text-[var(--i)] shrink-0 transition-colors"
             title="Collapse sidebar"
           >
@@ -137,7 +157,10 @@ export function NotesSidebar() {
           {/* Fast All Pages in Notebook query view */}
           <button
             type="button"
-            onClick={() => setActiveView("all-pages")}
+            onClick={() => {
+              setActiveView("all-pages");
+              if (isMobile) setMobileSidebarOpen(false);
+            }}
             className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
               activeView === "all-pages"
                 ? "bg-[var(--surface-strong)] text-[var(--i)] shadow-2xs font-bold"

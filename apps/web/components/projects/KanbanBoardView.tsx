@@ -157,7 +157,7 @@ export function KanbanBoardView({
                   }}
                   onDragLeave={() => setDragOverColId(null)}
                   onDrop={(e) => handleDropOnColumn(e, col.id)}
-                  className={`w-76 shrink-0 rounded-2xl p-3 bg-[var(--surface-card)] border flex flex-col gap-3 transition-colors ${
+                  className={`w-[272px] sm:w-76 shrink-0 rounded-2xl p-3 bg-[var(--surface-card)] border flex flex-col gap-3 transition-colors ${
                     dragOverColId === col.id
                       ? "border-[var(--accent)]"
                       : isOverWip

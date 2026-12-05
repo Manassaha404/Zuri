@@ -86,7 +86,7 @@ export function DeadlinesHeader({
   ];
 
   return (
-    <header className="flex flex-col gap-5 bg-[var(--surface-card)] border border-[var(--h)] rounded-2xl p-5 shadow-xs">
+    <header className="flex flex-col gap-4 sm:gap-5 bg-[var(--surface-card)] border border-[var(--h)] rounded-2xl p-4 sm:p-5 shadow-xs">
       {/* Top Bar: Title, Navigation, Theme & Action */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--h)]">
         {/* Left: Title */}
@@ -142,7 +142,7 @@ export function DeadlinesHeader({
       {/* Navigation Pills and Filters */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         {/* Nav Pills for Views */}
-        <div className="flex items-center gap-1 p-1 rounded-full bg-[var(--s)] border border-[var(--h)] no-scrollbar">
+        <div className="flex items-center gap-1 p-1 rounded-full bg-[var(--s)] border border-[var(--h)] overflow-x-auto max-w-full no-scrollbar">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (

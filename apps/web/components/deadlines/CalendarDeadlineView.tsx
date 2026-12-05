@@ -128,95 +128,97 @@ export function CalendarDeadlineView({
       </div>
 
       {/* Calendar Grid */}
-      <div className="bg-[var(--surface-card)] border border-[var(--h)] rounded-2xl overflow-hidden p-4">
-        {/* Day Header */}
-        <div className="grid grid-cols-7 gap-1 text-center pb-2 border-b border-[var(--h)] text-xs font-semibold text-[var(--m)]">
-          <div>Sun</div>
-          <div>Mon</div>
-          <div>Tue</div>
-          <div>Wed</div>
-          <div>Thu</div>
-          <div>Fri</div>
-          <div>Sat</div>
-        </div>
+      <div className="bg-[var(--surface-card)] border border-[var(--h)] rounded-2xl overflow-x-auto styled-scrollbar p-2.5 sm:p-4">
+        <div className="min-w-[520px]">
+          {/* Day Header */}
+          <div className="grid grid-cols-7 gap-1 text-center pb-2 border-b border-[var(--h)] text-xs font-semibold text-[var(--m)]">
+            <div>Sun</div>
+            <div>Mon</div>
+            <div>Tue</div>
+            <div>Wed</div>
+            <div>Thu</div>
+            <div>Fri</div>
+            <div>Sat</div>
+          </div>
 
-        {/* Days Grid */}
-        <div className="grid grid-cols-7 gap-1 pt-2">
-          {daysArray.map((cell, idx) => {
-            if (!cell) {
+          {/* Days Grid */}
+          <div className="grid grid-cols-7 gap-1 pt-2">
+            {daysArray.map((cell, idx) => {
+              if (!cell) {
+                return (
+                  <div
+                    key={`empty-${idx}`}
+                    className="min-h-[90px] p-1.5 rounded-xl bg-[var(--s)]/30 border border-transparent"
+                  />
+                );
+              }
+
+              const isToday =
+                new Date().toISOString().split("T")[0] === cell.dateStr;
+              const items = deadlinesByDate.get(cell.dateStr) || [];
+              const isSelected = selectedDay === cell.dateStr;
+
               return (
                 <div
-                  key={`empty-${idx}`}
-                  className="min-h-[90px] p-1.5 rounded-xl bg-[var(--s)]/30 border border-transparent"
-                />
+                  key={cell.dateStr}
+                  onClick={() => setSelectedDay(cell.dateStr)}
+                  className={`min-h-[90px] p-2 rounded-xl border flex flex-col justify-between transition-all cursor-pointer ${
+                    isSelected
+                      ? "bg-[var(--s)] border-[var(--p)] shadow-xs"
+                      : isToday
+                        ? "bg-blue-500/5 border-blue-500/30"
+                        : "bg-[var(--bg)] border-[var(--h)] hover:border-[var(--m)]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`text-xs font-semibold ${
+                        isToday
+                          ? "w-6 h-6 rounded-full bg-[var(--accent)] text-white flex items-center justify-center font-bold"
+                          : "text-[var(--i)]"
+                      }`}
+                    >
+                      {cell.day}
+                    </span>
+                    {items.length > 0 && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[var(--s)] text-[var(--m)] border border-[var(--h)]">
+                        {items.length}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-1 mt-1 overflow-hidden">
+                    {items.slice(0, 2).map((item) => {
+                      const isDone = item.status === "done";
+                      const isUrgent =
+                        item.priority === "urgent" || item.priority === "high";
+
+                      return (
+                        <div
+                          key={item.id}
+                          title={item.title}
+                          className={`text-[10px] font-medium px-1.5 py-0.5 rounded truncate ${
+                            isDone
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 line-through"
+                              : isUrgent
+                                ? "bg-red-500/15 text-red-600 dark:text-red-400 font-semibold"
+                                : "bg-[var(--s)] text-[var(--b)] border border-[var(--h)]"
+                          }`}
+                        >
+                          {item.title}
+                        </div>
+                      );
+                    })}
+                    {items.length > 2 && (
+                      <span className="text-[9px] text-[var(--m)] font-semibold">
+                        +{items.length - 2} more
+                      </span>
+                    )}
+                  </div>
+                </div>
               );
-            }
-
-            const isToday =
-              new Date().toISOString().split("T")[0] === cell.dateStr;
-            const items = deadlinesByDate.get(cell.dateStr) || [];
-            const isSelected = selectedDay === cell.dateStr;
-
-            return (
-              <div
-                key={cell.dateStr}
-                onClick={() => setSelectedDay(cell.dateStr)}
-                className={`min-h-[90px] p-2 rounded-xl border flex flex-col justify-between transition-all cursor-pointer ${
-                  isSelected
-                    ? "bg-[var(--s)] border-[var(--p)] shadow-xs"
-                    : isToday
-                      ? "bg-blue-500/5 border-blue-500/30"
-                      : "bg-[var(--bg)] border-[var(--h)] hover:border-[var(--m)]"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`text-xs font-semibold ${
-                      isToday
-                        ? "w-6 h-6 rounded-full bg-[var(--accent)] text-white flex items-center justify-center font-bold"
-                        : "text-[var(--i)]"
-                    }`}
-                  >
-                    {cell.day}
-                  </span>
-                  {items.length > 0 && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[var(--s)] text-[var(--m)] border border-[var(--h)]">
-                      {items.length}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-1 mt-1 overflow-hidden">
-                  {items.slice(0, 2).map((item) => {
-                    const isDone = item.status === "done";
-                    const isUrgent =
-                      item.priority === "urgent" || item.priority === "high";
-
-                    return (
-                      <div
-                        key={item.id}
-                        title={item.title}
-                        className={`text-[10px] font-medium px-1.5 py-0.5 rounded truncate ${
-                          isDone
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 line-through"
-                            : isUrgent
-                              ? "bg-red-500/15 text-red-600 dark:text-red-400 font-semibold"
-                              : "bg-[var(--s)] text-[var(--b)] border border-[var(--h)]"
-                        }`}
-                      >
-                        {item.title}
-                      </div>
-                    );
-                  })}
-                  {items.length > 2 && (
-                    <span className="text-[9px] text-[var(--m)] font-semibold">
-                      +{items.length - 2} more
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+            })}
+          </div>
         </div>
       </div>
 

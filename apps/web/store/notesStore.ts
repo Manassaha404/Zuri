@@ -80,6 +80,8 @@ export interface NotesState {
   editingChapter: Chapter | null;
   isDiagramModalOpen: boolean;
   activeDiagramId: string | null;
+  isMobileSidebarOpen: boolean;
+  setMobileSidebarOpen: (open: boolean) => void;
 
   // Actions - Navigation
   setActiveNotebook: (notebookId: string) => void;
@@ -203,7 +205,10 @@ export const useNotesStore = create<NotesState>()(
       editingChapter: null,
       isDiagramModalOpen: false,
       activeDiagramId: null,
+      isMobileSidebarOpen: false,
       focusedBlockId: null,
+
+      setMobileSidebarOpen: (open) => set({ isMobileSidebarOpen: open }),
 
       setSaveStatus: (status, lastSavedAt) =>
         set((state) => ({

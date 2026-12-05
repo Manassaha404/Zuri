@@ -86,10 +86,10 @@ export function AllPagesView() {
   );
 
   return (
-    <div className="flex-1 overflow-y-auto notes-scrollbar bg-[var(--bg)] p-8">
+    <div className="flex-1 overflow-y-auto notes-scrollbar bg-[var(--bg)] p-4 sm:p-8">
       <div className="mx-auto max-w-5xl space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--h)] pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--h)] pb-5">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[var(--i)]">
               All Pages in {activeNotebook?.title || "Notebook"}
@@ -118,8 +118,8 @@ export function AllPagesView() {
         </div>
 
         {/* Filter & Sort Controls */}
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 rounded-lg border border-[var(--h)] bg-[var(--s)] px-3 py-1.5 text-xs text-[var(--i)] w-72">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 rounded-lg border border-[var(--h)] bg-[var(--s)] px-3 py-1.5 text-xs text-[var(--i)] w-full sm:w-72">
             <Search className="h-3.5 w-3.5 text-[var(--m)]" />
             <input
               type="text"
@@ -169,8 +169,8 @@ export function AllPagesView() {
         </div>
 
         {/* Table View */}
-        <div className="rounded-xl border border-[var(--h)] bg-[var(--surface-card)] overflow-hidden shadow-2xs">
-          <table className="w-full border-collapse text-left text-xs">
+        <div className="rounded-xl border border-[var(--h)] bg-[var(--surface-card)] overflow-x-auto styled-scrollbar shadow-2xs">
+          <table className="w-full min-w-[600px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--h)] bg-[var(--s)] text-[var(--m)] font-semibold uppercase tracking-wider">
                 <th className="py-3 px-4">Page Title</th>

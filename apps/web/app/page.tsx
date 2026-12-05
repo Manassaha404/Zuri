@@ -226,18 +226,24 @@ export default function DashboardPage() {
       <div className="relative flex-1 flex flex-col h-full min-h-0 min-w-0 overflow-hidden">
         {activeFeature ? (
           <>
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Open sidebar"
-              className="ib fixed top-3 left-3 z-30 lg:hidden bg-[var(--bg)]/90 backdrop-blur-sm shadow-sm"
-            >
-              <Menu size={18} />
-            </button>
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-[var(--h)] bg-[var(--bg)] shrink-0 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open sidebar"
+                className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[var(--i)] border border-[var(--h)] bg-[var(--s)] hover:bg-[var(--h)] transition-colors"
+              >
+                <Menu size={16} />
+                <span>Menu</span>
+              </button>
+              <span className="text-xs font-semibold capitalize text-[var(--m)] truncate">
+                {activeFeature === "files" ? "File Dock" : activeFeature}
+              </span>
+            </div>
             {activeFeature === "notes" ? (
               <NotesWorkspace embedded />
             ) : (
-              <div className="flex-1 h-full w-full overflow-y-auto overflow-x-hidden styled-scrollbar">
+              <div className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden styled-scrollbar">
                 {activeFeature === "habits" && <HabitsWorkspace />}
                 {activeFeature === "expenses" && <ExpensesWorkspace />}
                 {activeFeature === "deadlines" && <DeadlinesWorkspace />}

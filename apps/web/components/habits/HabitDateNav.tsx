@@ -108,7 +108,7 @@ export function HabitDateNav() {
       </div>
 
       {/* Day Selector Strip */}
-      <div className="flex items-center gap-1.5 self-center sm:self-auto">
+      <div className="flex items-center gap-1.5 self-center sm:self-auto max-w-full overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={handlePrevDay}

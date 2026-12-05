@@ -617,9 +617,19 @@ body {
   width: 100%;
 }
 
+@media (max-width: 1024px) {
+  .mn {
+    padding: 0 24px 24px;
+  }
+}
+
 @media (max-width: 640px) {
   .mn {
-    padding: 0 16px 16px;
+    padding: 0 14px 14px;
+  }
+  .surface-panel,
+  .cal-card {
+    padding: 16px;
   }
 }
 
@@ -904,6 +914,12 @@ body {
   font-size: 15px;
   line-height: 1.5;
   word-break: break-word;
+}
+
+@media (max-width: 640px) {
+  .u {
+    max-width: 88%;
+  }
 }
 
 .u a {
