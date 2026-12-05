@@ -6,6 +6,7 @@ import {
   Calendar,
   ChevronDown,
   Flame,
+  Footprints,
   Plus,
   Target,
   Trash2,
@@ -64,13 +65,27 @@ export function InsightsAndHistoryView() {
     );
     const consistency = Math.min(100, Math.round((recent.length / 16) * 100));
 
+    const recentCardio = cardioSessions.filter((c) => c.date >= cutoffKey);
+    const totalSteps = recentCardio.reduce((sum, c) => sum + (c.steps || 0), 0);
+    const totalCardioKm = recentCardio.reduce(
+      (sum, c) => sum + c.distanceKm,
+      0,
+    );
+    const totalCardioCals = recentCardio.reduce(
+      (sum, c) => sum + c.calories,
+      0,
+    );
+
     return {
       sessionsCount: recent.length,
       totalVolume: Math.round(totalVolume),
       prCount,
       consistency,
+      totalSteps,
+      totalCardioKm: Math.round(totalCardioKm * 10) / 10,
+      totalCardioCals,
     };
-  }, [sessions]);
+  }, [sessions, cardioSessions]);
 
   const weeklyMuscleVolume = useMemo(
     () => getWeeklyMuscleVolume(sessions, exercises, 7),
@@ -101,6 +116,10 @@ export function InsightsAndHistoryView() {
   const daySessions = useMemo(
     () => sessions.filter((s) => s.date === selectedDay),
     [sessions, selectedDay],
+  );
+  const dayCardio = useMemo(
+    () => cardioSessions.filter((c) => c.date === selectedDay),
+    [cardioSessions, selectedDay],
   );
 
   return (
@@ -141,6 +160,43 @@ export function InsightsAndHistoryView() {
           </div>
           <div className="text-2xl font-bold text-[var(--i)] mt-1">
             {summary.consistency}%
+          </div>
+        </div>
+      </div>
+
+      {/* 30-Day Cardio & Steps Banner */}
+      <div className="p-4 rounded-2xl bg-[var(--surface-card)] border border-[var(--h)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center justify-center shrink-0">
+            <Footprints size={16} />
+          </div>
+          <div>
+            <div className="text-xs font-semibold text-[var(--i)]">
+              30-Day Cardio &amp; Steps Summary
+            </div>
+            <div className="text-[11px] text-[var(--m)]">
+              Tracked from cardio logs and step auto-calculations
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center flex-wrap gap-4 text-xs">
+          <div>
+            <span className="text-[var(--m)]">Steps: </span>
+            <strong className="text-[var(--i)]">
+              {summary.totalSteps.toLocaleString()}
+            </strong>
+          </div>
+          <div>
+            <span className="text-[var(--m)]">Distance: </span>
+            <strong className="text-[var(--i)]">
+              {summary.totalCardioKm} km
+            </strong>
+          </div>
+          <div>
+            <span className="text-[var(--m)]">Burned: </span>
+            <strong className="text-orange-500">
+              {summary.totalCardioCals.toLocaleString()} kcal
+            </strong>
           </div>
         </div>
       </div>
@@ -198,27 +254,48 @@ export function InsightsAndHistoryView() {
             <span className="text-xs font-semibold text-[var(--i)]">
               Sessions on {selectedDay}
             </span>
-            {daySessions.length === 0 ? (
+            {daySessions.length === 0 && dayCardio.length === 0 ? (
               <p className="text-xs text-[var(--m)]">
-                Rest day — no strength workouts logged.
+                Rest day — no workouts or cardio logged.
               </p>
             ) : (
-              daySessions.map((sess) => (
-                <div
-                  key={sess.id}
-                  className="p-2.5 rounded-lg bg-[var(--s)] border border-[var(--h)] text-xs"
-                >
-                  <div className="flex items-center justify-between font-semibold text-[var(--i)]">
-                    <span>{sess.title}</span>
-                    <span>
-                      {Math.round(calcSessionVolume(sess))} {unit}
-                    </span>
+              <>
+                {daySessions.map((sess) => (
+                  <div
+                    key={sess.id}
+                    className="p-2.5 rounded-lg bg-[var(--s)] border border-[var(--h)] text-xs"
+                  >
+                    <div className="flex items-center justify-between font-semibold text-[var(--i)]">
+                      <span>{sess.title}</span>
+                      <span>
+                        {Math.round(calcSessionVolume(sess))} {unit}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[var(--m)] mt-0.5">
+                      {sess.exercises.map((e) => e.exerciseName).join(", ")}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-[var(--m)] mt-0.5">
-                    {sess.exercises.map((e) => e.exerciseName).join(", ")}
+                ))}
+                {dayCardio.map((c) => (
+                  <div
+                    key={c.id}
+                    className="p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-xs"
+                  >
+                    <div className="flex items-center justify-between font-semibold text-[var(--i)] capitalize">
+                      <span>
+                        {c.type}
+                        {c.steps > 0
+                          ? ` · ${c.steps.toLocaleString()} steps`
+                          : ""}
+                      </span>
+                      <span className="text-orange-500">{c.calories} kcal</span>
+                    </div>
+                    <div className="text-[11px] text-[var(--m)] mt-0.5">
+                      {c.distanceKm} km · {c.durationMinutes} min
+                    </div>
                   </div>
-                </div>
-              ))
+                ))}
+              </>
             )}
           </div>
         </div>

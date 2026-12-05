@@ -234,25 +234,173 @@ export const fitnessTools = [
     },
   },
 
-  // Cardio & Skills
+  // Workout Templates
   {
-    name: "fitness_add_cardio_session",
-    description: "Log a cardio session (running, cycling, rowing, HIIT, etc.).",
+    name: "fitness_create_workout_template",
+    description:
+      "Create a reusable custom workout template with exercises, target sets, reps, and rest times.",
     parameters: z.object({
-      type: z
+      name: z.string().trim().min(1).describe("Template name"),
+      category: z
         .string()
         .trim()
         .min(1)
-        .describe("Cardio activity type (e.g. 'Running', 'Cycling', 'Rowing')"),
+        .default("Custom")
+        .describe(
+          "Template category (e.g. 'Custom', 'Push/Pull/Legs', 'Upper/Lower', 'Full Body')",
+        ),
+      description: z
+        .string()
+        .optional()
+        .describe("Optional template description"),
+      estimatedMinutes: z
+        .number()
+        .int()
+        .min(5)
+        .max(360)
+        .optional()
+        .describe("Estimated workout duration in minutes"),
+      exercises: z
+        .array(
+          z.object({
+            exerciseId: z
+              .string()
+              .uuid()
+              .describe("Valid exerciseId UUID from fitness_get_workspace"),
+            targetSets: z.number().int().min(1).max(20).describe("Target sets"),
+            targetReps: z
+              .string()
+              .trim()
+              .min(1)
+              .describe("Target rep range (e.g. '8-12')"),
+            restSeconds: z
+              .number()
+              .int()
+              .min(0)
+              .max(600)
+              .describe("Rest duration in seconds"),
+            supersetGroupId: z.string().optional(),
+          }),
+        )
+        .min(1)
+        .describe("Ordered list of template exercises"),
+    }),
+    execute: async (args: any, context: any) => {
+      const userId = requireUserId(context);
+      try {
+        const result = await fitnessService.createWorkoutTemplate(userId, args);
+        return JSON.stringify(result, null, 2);
+      } catch (error: any) {
+        throw new UserError(
+          error.message || "Failed to create workout template",
+        );
+      }
+    },
+  },
+
+  {
+    name: "fitness_update_workout_template",
+    description: "Update an existing user-owned custom workout template.",
+    parameters: z.object({
+      templateId: z.string().uuid().describe("Custom template UUID to update"),
+      name: z.string().trim().min(1).describe("Template name"),
+      category: z.string().trim().min(1).default("Custom"),
+      description: z.string().optional(),
+      estimatedMinutes: z.number().int().min(5).max(360).optional(),
+      exercises: z
+        .array(
+          z.object({
+            exerciseId: z.string().uuid(),
+            targetSets: z.number().int().min(1).max(20),
+            targetReps: z.string().trim().min(1),
+            restSeconds: z.number().int().min(0).max(600),
+            supersetGroupId: z.string().optional(),
+          }),
+        )
+        .min(1),
+    }),
+    execute: async (args: any, context: any) => {
+      const userId = requireUserId(context);
+      try {
+        const result = await fitnessService.updateWorkoutTemplate(userId, args);
+        return JSON.stringify(result, null, 2);
+      } catch (error: any) {
+        throw new UserError(
+          error.message || "Failed to update workout template",
+        );
+      }
+    },
+  },
+
+  {
+    name: "fitness_delete_workout_template",
+    description: "Delete a user-owned custom workout template by its ID.",
+    parameters: z.object({
+      templateId: z.string().uuid().describe("Custom template UUID to delete"),
+    }),
+    execute: async (args: { templateId: string }, context: any) => {
+      const userId = requireUserId(context);
+      try {
+        const result = await fitnessService.deleteWorkoutTemplate(
+          userId,
+          args.templateId,
+        );
+        return JSON.stringify(result, null, 2);
+      } catch (error: any) {
+        throw new UserError(
+          error.message || "Failed to delete workout template",
+        );
+      }
+    },
+  },
+
+  // Cardio & Skills
+  {
+    name: "fitness_add_cardio_session",
+    description:
+      "Log a cardio session (walk, run, cycle, swim). Supports steps input with automatic calculation of distance, duration, pace, and calories using the user's body profile.",
+    parameters: z.object({
+      type: z
+        .enum(["walk", "run", "cycle", "swim"])
+        .describe("Cardio activity type: 'walk', 'run', 'cycle', or 'swim'"),
       date: z.string().trim().min(1).describe("Session date (YYYY-MM-DD)"),
-      distanceKm: z.number().min(0).describe("Distance in kilometers"),
-      durationMinutes: z.number().int().min(1).describe("Duration in minutes"),
+      steps: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe(
+          "Step count (for walk/run; auto-calculates distance, duration, and calories if omitted)",
+        ),
+      distanceKm: z
+        .number()
+        .min(0)
+        .optional()
+        .describe(
+          "Distance in kilometers (auto-calculated from steps if omitted)",
+        ),
+      durationMinutes: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("Duration in minutes (auto-estimated from steps if omitted)"),
+      paceMinPerKm: z.number().min(0).optional(),
+      strideLengthCm: z.number().min(20).max(250).optional(),
+      isAutoCalculated: z.boolean().optional(),
       heartRateAvg: z
         .number()
         .int()
         .optional()
         .describe("Optional average heart rate (bpm)"),
-      calories: z.number().int().min(0).describe("Estimated calories burned"),
+      calories: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe(
+          "Calories burned (auto-calculated via MET & user weight if omitted)",
+        ),
       notes: z.string().optional().describe("Optional cardio notes"),
     }),
     execute: async (args: any, context: any) => {
@@ -262,6 +410,59 @@ export const fitnessTools = [
         return JSON.stringify(result, null, 2);
       } catch (error: any) {
         throw new UserError(error.message || "Failed to add cardio session");
+      }
+    },
+  },
+
+  {
+    name: "fitness_delete_cardio_session",
+    description: "Delete a cardio session by its ID.",
+    parameters: z.object({
+      cardioId: z.string().uuid().describe("Cardio session UUID to delete"),
+    }),
+    execute: async (args: { cardioId: string }, context: any) => {
+      const userId = requireUserId(context);
+      try {
+        const result = await fitnessService.deleteCardioSession(
+          userId,
+          args.cardioId,
+        );
+        return JSON.stringify(result, null, 2);
+      } catch (error: any) {
+        throw new UserError(error.message || "Failed to delete cardio session");
+      }
+    },
+  },
+
+  // User Body Profile
+  {
+    name: "fitness_upsert_user_profile",
+    description:
+      "Save or update the user's fitness body profile (height, weight, age, gender, activity level, fitness goal, daily step goal, stride length). Automatically tracks weight updates in body metrics.",
+    parameters: z.object({
+      heightCm: z.number().min(50).max(300).optional(),
+      weightKg: z.number().min(20).max(500).optional(),
+      age: z.number().int().min(10).max(120).optional(),
+      gender: z.enum(["male", "female", "other"]).optional(),
+      activityLevel: z
+        .enum(["sedentary", "light", "moderate", "active", "very_active"])
+        .optional(),
+      fitnessGoal: z
+        .enum(["lose_weight", "maintain", "build_muscle", "endurance"])
+        .optional(),
+      dailyStepGoal: z.number().int().min(500).max(100000).optional(),
+      strideLengthCm: z.number().min(20).max(250).optional(),
+      isOnboarded: z.boolean().optional(),
+    }),
+    execute: async (args: any, context: any) => {
+      const userId = requireUserId(context);
+      try {
+        const result = await fitnessService.upsertUserProfile(userId, args);
+        return JSON.stringify(result, null, 2);
+      } catch (error: any) {
+        throw new UserError(
+          error.message || "Failed to update fitness user profile",
+        );
       }
     },
   },

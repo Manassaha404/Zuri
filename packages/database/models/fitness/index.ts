@@ -17,3 +17,4 @@ export * from "./fitness-progress-photos";
 export * from "./fitness-recovery-logs";
 export * from "./fitness-injuries";
 export * from "./fitness-goals";
+export * from "./fitness-user-profiles";

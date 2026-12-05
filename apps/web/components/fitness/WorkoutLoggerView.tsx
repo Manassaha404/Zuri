@@ -8,7 +8,9 @@ import {
   ChevronDown,
   Dumbbell,
   Flame,
+  Footprints,
   Link2,
+  Pencil,
   Play,
   Plus,
   Sparkles,
@@ -18,13 +20,15 @@ import {
 } from "lucide-react";
 import { useFitness } from "@/hook/fitness";
 import {
+  autoCalculateCardio,
   getPreviousExercisePerformance,
   getProgressiveOverloadSuggestion,
   toDateKey,
 } from "@/lib/fitnessUtils";
 import { RestTimerBar } from "./RestTimerBar";
 import { ExercisePickerModal } from "./ExercisePickerModal";
-import type { CardioActivityType, SetType } from "./types";
+import { TemplateBuilderModal } from "./TemplateBuilderModal";
+import type { CardioActivityType, SetType, WorkoutTemplate } from "./types";
 
 const PR_LABELS: Record<string, string> = {
   weight: "Weight PR",
@@ -36,6 +40,7 @@ const PR_LABELS: Record<string, string> = {
 export function WorkoutLoggerView() {
   const {
     activeWorkout,
+    exercises,
     templates,
     sessions,
     unit,
@@ -45,6 +50,7 @@ export function WorkoutLoggerView() {
     injuries,
     cardioSessions,
     skills,
+    userProfile,
     startBlankWorkout,
     startWorkoutFromTemplate,
     discardActiveWorkout,
@@ -59,23 +65,43 @@ export function WorkoutLoggerView() {
     removeSet,
     toggleSetComplete,
     addCardioSession,
+    createWorkoutTemplate,
+    updateWorkoutTemplate,
+    deleteWorkoutTemplate,
     createSkill,
     advanceSkillStage,
   } = useFitness();
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] =
+    useState<WorkoutTemplate | null>(null);
   const [skillName, setSkillName] = useState("");
   const [skillStages, setSkillStages] = useState(
     "Wall Plank, Hold, Freestanding",
   );
   const [skillTarget, setSkillTarget] = useState("3 × 30s");
 
-  // Cardio quick-log state
-  const [cardioType, setCardioType] = useState<CardioActivityType>("run");
-  const [cardioDist, setCardioDist] = useState("5.0");
-  const [cardioDur, setCardioDur] = useState("28");
-  const [cardioHr, setCardioHr] = useState("148");
-  const [cardioCals, setCardioCals] = useState("340");
+  // Cardio quick-log state (with steps & auto-calculation)
+  const [cardioType, setCardioType] = useState<CardioActivityType>("walk");
+  const [cardioSteps, setCardioSteps] = useState("5000");
+  const [cardioDist, setCardioDist] = useState("");
+  const [cardioDur, setCardioDur] = useState("");
+  const [cardioHr, setCardioHr] = useState("");
+  const [cardioCals, setCardioCals] = useState("");
+
+  const isStepCardio = cardioType === "walk" || cardioType === "run";
+  const cardioPreview = useMemo(
+    () =>
+      autoCalculateCardio({
+        type: cardioType,
+        steps: isStepCardio ? Number(cardioSteps) || 0 : 0,
+        distanceKm: cardioDist ? Number(cardioDist) : undefined,
+        durationMinutes: cardioDur ? Number(cardioDur) : undefined,
+        userProfile,
+      }),
+    [cardioType, isStepCardio, cardioSteps, cardioDist, cardioDur, userProfile],
+  );
 
   const avoidedExerciseIds = useMemo(() => {
     const ids = new Set<string>();
@@ -89,17 +115,28 @@ export function WorkoutLoggerView() {
 
   const handleLogCardio = (e: React.FormEvent) => {
     e.preventDefault();
-    const dist = Number(cardioDist) || 0;
-    const dur = Number(cardioDur) || 0;
-    if (dur <= 0) return;
+    const dist = cardioDist
+      ? Number(cardioDist) || 0
+      : cardioPreview.distanceKm;
+    const dur = cardioDur
+      ? Number(cardioDur) || 1
+      : cardioPreview.durationMinutes;
+    const cals = cardioCals ? Number(cardioCals) || 0 : cardioPreview.calories;
     addCardioSession({
       type: cardioType,
       date: toDateKey(),
+      steps: isStepCardio ? cardioPreview.steps : 0,
       distanceKm: dist,
       durationMinutes: dur,
+      paceMinPerKm: dist > 0 ? Math.round((dur / dist) * 10) / 10 : undefined,
+      strideLengthCm: isStepCardio ? cardioPreview.strideLengthCm : undefined,
+      isAutoCalculated: !cardioDist && !cardioDur && !cardioCals,
       heartRateAvg: Number(cardioHr) || undefined,
-      calories: Number(cardioCals) || Math.round(dur * 10),
+      calories: cals,
     });
+    setCardioDist("");
+    setCardioDur("");
+    setCardioCals("");
   };
 
   return (
@@ -552,14 +589,27 @@ export function WorkoutLoggerView() {
                     session
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => startBlankWorkout()}
-                  className="bt p !w-auto !h-9 px-4 text-xs"
-                >
-                  <Plus size={14} />
-                  <span>Empty Workout</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTemplate(null);
+                      setTemplateModalOpen(true);
+                    }}
+                    className="bt !w-auto !h-9 px-3.5 py-6 text-xs"
+                  >
+                    <Plus size={14} />
+                    <span>Create Template</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startBlankWorkout()}
+                    className="bt p !w-auto !h-9 px-3.5 py-6 text-xs"
+                  >
+                    <Plus size={14} />
+                    <span>Empty Workout</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -573,10 +623,35 @@ export function WorkoutLoggerView() {
                         <span className="badge-pill text-[var(--accent)] border-blue-500/25 bg-blue-500/10">
                           {tpl.category}
                         </span>
-                        <span className="text-[11px] text-[var(--m)]">
-                          ~{tpl.estimatedMinutes} min · {tpl.exercises.length}{" "}
-                          exercises
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-[var(--m)]">
+                            ~{tpl.estimatedMinutes} min · {tpl.exercises.length}{" "}
+                            ex
+                          </span>
+                          {!tpl.isSystem && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingTemplate(tpl);
+                                  setTemplateModalOpen(true);
+                                }}
+                                className="bt !w-6 !h-6 text-[var(--m)] hover:text-[var(--i)]"
+                                title="Edit template"
+                              >
+                                <Pencil size={11} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteWorkoutTemplate(tpl.id)}
+                                className="bt !w-6 !h-6 text-[var(--m)] hover:text-rose-500"
+                                title="Delete template"
+                              >
+                                <Trash2 size={11} />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
                       <h3 className="text-sm font-semibold text-[var(--i)] mt-1">
                         {tpl.name}
@@ -769,13 +844,31 @@ export function WorkoutLoggerView() {
                 />
               </div>
 
+              {isStepCardio && (
+                <label className="flex flex-col gap-1">
+                  <span className="flex items-center gap-1 text-[11px] text-[var(--m)]">
+                    <Footprints size={11} className="text-emerald-500" />
+                    Steps (auto-calculates distance, time &amp; kcal)
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    value={cardioSteps}
+                    onChange={(e) => setCardioSteps(e.target.value)}
+                    className="in !h-8 text-xs font-semibold"
+                  />
+                </label>
+              )}
+
               <div className="grid grid-cols-2 gap-2">
                 <label>
                   <span>Distance (km)</span>
                   <input
                     type="number"
-                    step="0.1"
+                    step="0.01"
                     min="0"
+                    placeholder={String(cardioPreview.distanceKm)}
                     value={cardioDist}
                     onChange={(e) => setCardioDist(e.target.value)}
                     className="in !h-8 text-xs"
@@ -786,6 +879,7 @@ export function WorkoutLoggerView() {
                   <input
                     type="number"
                     min="1"
+                    placeholder={String(cardioPreview.durationMinutes)}
                     value={cardioDur}
                     onChange={(e) => setCardioDur(e.target.value)}
                     className="in !h-8 text-xs"
@@ -796,6 +890,7 @@ export function WorkoutLoggerView() {
                   <input
                     type="number"
                     min="40"
+                    placeholder="135"
                     value={cardioHr}
                     onChange={(e) => setCardioHr(e.target.value)}
                     className="in !h-8 text-xs"
@@ -806,6 +901,7 @@ export function WorkoutLoggerView() {
                   <input
                     type="number"
                     min="0"
+                    placeholder={String(cardioPreview.calories)}
                     value={cardioCals}
                     onChange={(e) => setCardioCals(e.target.value)}
                     className="in !h-8 text-xs"
@@ -815,7 +911,9 @@ export function WorkoutLoggerView() {
 
               <button type="submit" className="bt p !h-8 text-xs mt-1">
                 <Plus size={13} />
-                <span>Log Cardio</span>
+                <span>
+                  Log Cardio (~{cardioCals || cardioPreview.calories} kcal)
+                </span>
               </button>
 
               {/* Recent Cardio */}
@@ -836,7 +934,11 @@ export function WorkoutLoggerView() {
                       >
                         <div>
                           <div className="font-semibold text-[var(--i)] capitalize">
-                            {c.type} · {c.distanceKm} km
+                            {c.type}
+                            {c.steps > 0
+                              ? ` · ${c.steps.toLocaleString()} steps`
+                              : ""}
+                            {` · ${c.distanceKm} km`}
                           </div>
                           <div className="text-[11px] text-[var(--m)]">
                             {c.durationMinutes} min · {pace} min/km
@@ -860,6 +962,36 @@ export function WorkoutLoggerView() {
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
         onSelect={(exId) => addExerciseToWorkout(exId)}
+      />
+
+      <TemplateBuilderModal
+        open={templateModalOpen}
+        editingTemplate={editingTemplate}
+        exercises={exercises}
+        onClose={() => {
+          setTemplateModalOpen(false);
+          setEditingTemplate(null);
+        }}
+        onSave={async (data) => {
+          if (data.templateId) {
+            await updateWorkoutTemplate({
+              templateId: data.templateId,
+              name: data.name,
+              category: data.category,
+              description: data.description,
+              estimatedMinutes: data.estimatedMinutes,
+              exercises: data.exercises,
+            });
+          } else {
+            await createWorkoutTemplate({
+              name: data.name,
+              category: data.category,
+              description: data.description,
+              estimatedMinutes: data.estimatedMinutes,
+              exercises: data.exercises,
+            });
+          }
+        }}
       />
     </div>
   );

@@ -13,6 +13,7 @@ import type {
   EquipmentType,
   Exercise,
   FitnessGoal,
+  FitnessUserProfile,
   FoodItem,
   FoodLogEntry,
   InjuryLog,
@@ -131,6 +132,10 @@ export function useFitness() {
     () => (data?.goals as FitnessGoal[]) ?? [],
     [data?.goals],
   );
+  const userProfile: FitnessUserProfile | null = useMemo(
+    () => (data?.userProfile as FitnessUserProfile | null) ?? null,
+    [data?.userProfile],
+  );
 
   const invalidate = useCallback(
     () => utils.fitness.getWorkspace.invalidate(),
@@ -154,6 +159,21 @@ export function useFitness() {
     onSuccess: invalidate,
   });
   const addCardioMut = trpc.fitness.addCardioSession.useMutation({
+    onSuccess: invalidate,
+  });
+  const deleteCardioMut = trpc.fitness.deleteCardioSession.useMutation({
+    onSuccess: invalidate,
+  });
+  const upsertProfileMut = trpc.fitness.upsertUserProfile.useMutation({
+    onSuccess: invalidate,
+  });
+  const createTemplateMut = trpc.fitness.createWorkoutTemplate.useMutation({
+    onSuccess: invalidate,
+  });
+  const updateTemplateMut = trpc.fitness.updateWorkoutTemplate.useMutation({
+    onSuccess: invalidate,
+  });
+  const deleteTemplateMut = trpc.fitness.deleteWorkoutTemplate.useMutation({
     onSuccess: invalidate,
   });
   const createSkillMut = trpc.fitness.createSkill.useMutation({
@@ -520,6 +540,7 @@ export function useFitness() {
     recoveryLogs,
     injuries,
     goals,
+    userProfile,
 
     startBlankWorkout,
     startWorkoutFromTemplate,
@@ -558,8 +579,71 @@ export function useFitness() {
     deleteProgram: (programId: string) =>
       deleteProgramMut.mutateAsync({ programId }),
 
-    addCardioSession: (input: Omit<CardioSession, "id">) =>
-      addCardioMut.mutateAsync(input),
+    addCardioSession: (input: {
+      type: string;
+      date: string;
+      steps?: number;
+      distanceKm?: number;
+      durationMinutes?: number;
+      paceMinPerKm?: number;
+      strideLengthCm?: number;
+      isAutoCalculated?: boolean;
+      heartRateAvg?: number;
+      calories?: number;
+      notes?: string;
+    }) => addCardioMut.mutateAsync(input),
+
+    deleteCardioSession: (cardioId: string) =>
+      deleteCardioMut.mutateAsync({ cardioId }),
+
+    upsertUserProfile: (input: {
+      heightCm?: number;
+      weightKg?: number;
+      age?: number;
+      gender?: "male" | "female" | "other";
+      activityLevel?:
+        | "sedentary"
+        | "light"
+        | "moderate"
+        | "active"
+        | "very_active";
+      fitnessGoal?: "lose_weight" | "maintain" | "build_muscle" | "endurance";
+      dailyStepGoal?: number;
+      strideLengthCm?: number;
+      isOnboarded?: boolean;
+    }) => upsertProfileMut.mutateAsync(input),
+
+    createWorkoutTemplate: (input: {
+      name: string;
+      category: string;
+      description?: string;
+      estimatedMinutes?: number;
+      exercises: Array<{
+        exerciseId: string;
+        targetSets: number;
+        targetReps: string;
+        restSeconds: number;
+        supersetGroupId?: string;
+      }>;
+    }) => createTemplateMut.mutateAsync(input),
+
+    updateWorkoutTemplate: (input: {
+      templateId: string;
+      name: string;
+      category: string;
+      description?: string;
+      estimatedMinutes?: number;
+      exercises: Array<{
+        exerciseId: string;
+        targetSets: number;
+        targetReps: string;
+        restSeconds: number;
+        supersetGroupId?: string;
+      }>;
+    }) => updateTemplateMut.mutateAsync(input),
+
+    deleteWorkoutTemplate: (templateId: string) =>
+      deleteTemplateMut.mutateAsync({ templateId }),
 
     createSkill: (input: {
       name: string;

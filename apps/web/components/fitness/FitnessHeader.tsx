@@ -10,8 +10,10 @@ import {
   BookOpen,
   Calculator,
   Dumbbell,
+  Footprints,
   HeartPulse,
   ShieldAlert,
+  User,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useUIStore } from "@/store/uiStore";
@@ -20,9 +22,15 @@ import type { FitnessWorkspaceTab } from "./types";
 
 interface FitnessHeaderProps {
   onOpenCalculators: () => void;
+  onOpenProfile?: () => void;
+  userWeightKg?: number;
 }
 
-export function FitnessHeader({ onOpenCalculators }: FitnessHeaderProps) {
+export function FitnessHeader({
+  onOpenCalculators,
+  onOpenProfile,
+  userWeightKg,
+}: FitnessHeaderProps) {
   const router = useRouter();
   const { darkMode, toggleTheme } = useUIStore();
   const {
@@ -46,6 +54,11 @@ export function FitnessHeader({ onOpenCalculators }: FitnessHeaderProps) {
       label: "Workout",
       icon: <Dumbbell size={14} />,
       badge: activeWorkout ? "Live" : undefined,
+    },
+    {
+      id: "cardio",
+      label: "Cardio & Steps",
+      icon: <Footprints size={14} />,
     },
     {
       id: "library",
@@ -99,6 +112,20 @@ export function FitnessHeader({ onOpenCalculators }: FitnessHeaderProps) {
 
         {/* Right Global Controls */}
         <div className="flex items-center flex-wrap gap-2">
+          {onOpenProfile && (
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              className="bt !w-auto !h-8 px-3 text-xs font-medium"
+              title="View or update your body & cardio profile"
+            >
+              <User size={13} />
+              <span>
+                {userWeightKg ? `Profile · ${userWeightKg} kg` : "Body Profile"}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenCalculators}

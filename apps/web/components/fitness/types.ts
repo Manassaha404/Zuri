@@ -2,6 +2,7 @@
 
 export type FitnessWorkspaceTab =
   | "workout"
+  | "cardio"
   | "library"
   | "nutrition"
   | "body"
@@ -103,6 +104,8 @@ export interface WorkoutTemplate {
     | "Custom";
   description: string;
   estimatedMinutes: number;
+  isSystem?: boolean;
+  userId?: string;
   exercises: WorkoutTemplateExercise[];
 }
 
@@ -124,11 +127,28 @@ export interface CardioSession {
   id: string;
   type: CardioActivityType;
   date: string;
+  steps: number;
   distanceKm: number;
   durationMinutes: number;
+  paceMinPerKm?: number;
+  strideLengthCm?: number;
+  isAutoCalculated?: boolean;
   heartRateAvg?: number;
   calories: number;
   notes?: string;
+}
+
+export interface FitnessUserProfile {
+  id: string;
+  heightCm?: number;
+  weightKg?: number;
+  age?: number;
+  gender?: "male" | "female" | "other";
+  activityLevel: "sedentary" | "light" | "moderate" | "active" | "very_active";
+  fitnessGoal: "lose_weight" | "maintain" | "build_muscle" | "endurance";
+  dailyStepGoal: number;
+  strideLengthCm?: number;
+  isOnboarded: boolean;
 }
 
 export interface BodyweightSkill {

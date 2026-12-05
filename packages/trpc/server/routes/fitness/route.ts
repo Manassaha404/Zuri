@@ -12,9 +12,11 @@ import {
   addSavedMealDto,
   addWaterDto,
   advanceSkillDto,
+  cardioIdDto,
   createCustomExerciseDto,
   createProgramDto,
   createSkillDto,
+  createWorkoutTemplateDto,
   foodLogIdDto,
   goalIdDto,
   injuryIdDto,
@@ -22,7 +24,10 @@ import {
   saveRecoveryLogDto,
   saveWorkoutSessionDto,
   setNutritionTargetsDto,
+  templateIdDto,
   updateGoalProgressDto,
+  updateWorkoutTemplateDto,
+  upsertUserProfileDto,
 } from "./model";
 
 export const fitnessRouter = router({
@@ -92,6 +97,62 @@ export const fitnessRouter = router({
     .mutation(async ({ ctx, input }) => {
       try {
         return await fitnessService.addCardioSession(ctx.user.id, input);
+      } catch (error) {
+        return handleRouteError(error);
+      }
+    }),
+
+  deleteCardioSession: protectedProcedure
+    .input(cardioIdDto)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await fitnessService.deleteCardioSession(
+          ctx.user.id,
+          input.cardioId,
+        );
+      } catch (error) {
+        return handleRouteError(error);
+      }
+    }),
+
+  upsertUserProfile: protectedProcedure
+    .input(upsertUserProfileDto)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await fitnessService.upsertUserProfile(ctx.user.id, input);
+      } catch (error) {
+        return handleRouteError(error);
+      }
+    }),
+
+  createWorkoutTemplate: protectedProcedure
+    .input(createWorkoutTemplateDto)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await fitnessService.createWorkoutTemplate(ctx.user.id, input);
+      } catch (error) {
+        return handleRouteError(error);
+      }
+    }),
+
+  updateWorkoutTemplate: protectedProcedure
+    .input(updateWorkoutTemplateDto)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await fitnessService.updateWorkoutTemplate(ctx.user.id, input);
+      } catch (error) {
+        return handleRouteError(error);
+      }
+    }),
+
+  deleteWorkoutTemplate: protectedProcedure
+    .input(templateIdDto)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await fitnessService.deleteWorkoutTemplate(
+          ctx.user.id,
+          input.templateId,
+        );
       } catch (error) {
         return handleRouteError(error);
       }

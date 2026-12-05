@@ -1,7 +1,10 @@
 // Calculation and formatting helpers for Fitness Tracker
 import type {
   BodyMetricEntry,
+  CardioActivityType,
+  CardioSession,
   Exercise,
+  FitnessUserProfile,
   MuscleGroup,
   PRType,
   RecoveryLog,
@@ -321,4 +324,284 @@ export function formatTimerSeconds(totalSeconds: number): string {
   const mins = Math.floor(Math.max(0, totalSeconds) / 60);
   const secs = Math.max(0, totalSeconds) % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+// Estimate stride length (cm) from user height, gender, and cardio activity
+export function estimateStrideLengthCm(
+  heightCm?: number,
+  gender?: string,
+  type: CardioActivityType = "walk",
+): number {
+  const h = heightCm && heightCm > 50 ? heightCm : 170;
+  if (type === "run") {
+    return Math.round(h * 0.65 * 10) / 10;
+  }
+  const factor = gender === "female" ? 0.413 : 0.415;
+  return Math.round(h * factor * 10) / 10;
+}
+
+// Auto-calculate cardio distance, duration, pace, and calories from steps & body profile
+export function autoCalculateCardio(params: {
+  type: CardioActivityType;
+  steps?: number;
+  distanceKm?: number;
+  durationMinutes?: number;
+  userProfile?: FitnessUserProfile | null;
+}): {
+  steps: number;
+  distanceKm: number;
+  durationMinutes: number;
+  calories: number;
+  paceMinPerKm: number;
+  strideLengthCm: number;
+} {
+  const { type, userProfile } = params;
+  const weightKg = userProfile?.weightKg ?? 70;
+  const strideLengthCm =
+    type === "walk" && userProfile?.strideLengthCm
+      ? userProfile.strideLengthCm
+      : estimateStrideLengthCm(
+          userProfile?.heightCm,
+          userProfile?.gender,
+          type,
+        );
+
+  const isStepActivity = type === "walk" || type === "run";
+  let steps = Math.max(0, Math.round(params.steps ?? 0));
+  let distanceKm = Math.max(0, params.distanceKm ?? 0);
+
+  if (isStepActivity) {
+    if (steps > 0 && (!params.distanceKm || params.distanceKm <= 0)) {
+      distanceKm = Math.round(((steps * strideLengthCm) / 100000) * 100) / 100;
+    } else if (distanceKm > 0 && steps === 0) {
+      steps = Math.round((distanceKm * 100000) / strideLengthCm);
+    }
+  }
+
+  let durationMinutes = Math.max(0, Math.round(params.durationMinutes ?? 0));
+  if (durationMinutes <= 0) {
+    if (isStepActivity && steps > 0) {
+      const cadence = type === "run" ? 160 : 100;
+      durationMinutes = Math.max(1, Math.round(steps / cadence));
+    } else if (distanceKm > 0) {
+      const speedKmH =
+        type === "run"
+          ? 9.5
+          : type === "cycle"
+            ? 20
+            : type === "swim"
+              ? 2.5
+              : 5;
+      durationMinutes = Math.max(1, Math.round((distanceKm / speedKmH) * 60));
+    } else {
+      durationMinutes = 1;
+    }
+  }
+
+  const metMap: Record<CardioActivityType, number> = {
+    walk: 3.5,
+    run: 9.8,
+    cycle: 7.5,
+    swim: 8.0,
+  };
+  const met = metMap[type] ?? 5.0;
+  const calories = Math.max(
+    1,
+    Math.round(met * weightKg * (durationMinutes / 60)),
+  );
+  const paceMinPerKm =
+    distanceKm > 0 ? Math.round((durationMinutes / distanceKm) * 10) / 10 : 0;
+
+  return {
+    steps,
+    distanceKm,
+    durationMinutes,
+    calories,
+    paceMinPerKm,
+    strideLengthCm,
+  };
+}
+
+// Compute BMI from weight (kg) and height (cm)
+export function computeBMI(
+  weightKg?: number,
+  heightCm?: number,
+): { bmi: number; label: string } | null {
+  if (!weightKg || !heightCm || heightCm <= 0) return null;
+  const hM = heightCm / 100;
+  const bmi = Math.round((weightKg / (hM * hM)) * 10) / 10;
+  const label =
+    bmi < 18.5
+      ? "Underweight"
+      : bmi < 25
+        ? "Normal"
+        : bmi < 30
+          ? "Overweight"
+          : "Obese";
+  return { bmi, label };
+}
+
+// Compute rich Cardio & Steps analytics
+export function computeCardioAnalytics(
+  cardioSessions: CardioSession[],
+  dailyStepGoal: number = 10000,
+) {
+  const todayKey = toDateKey();
+  const d7 = new Date();
+  d7.setDate(d7.getDate() - 6);
+  const cutoff7 = toDateKey(d7);
+
+  const d30 = new Date();
+  d30.setDate(d30.getDate() - 29);
+  const cutoff30 = toDateKey(d30);
+
+  let todaySteps = 0;
+  let todayCalories = 0;
+  let todayDistanceKm = 0;
+  let todayMinutes = 0;
+
+  let weekSteps = 0;
+  let weekCalories = 0;
+  let weekDistanceKm = 0;
+  let weekMinutes = 0;
+
+  let monthSteps = 0;
+  let monthCalories = 0;
+  let monthDistanceKm = 0;
+  let monthMinutes = 0;
+
+  const byDate = new Map<
+    string,
+    { steps: number; calories: number; distanceKm: number; minutes: number }
+  >();
+
+  const byType: Record<
+    CardioActivityType,
+    {
+      count: number;
+      steps: number;
+      distanceKm: number;
+      calories: number;
+      minutes: number;
+    }
+  > = {
+    walk: { count: 0, steps: 0, distanceKm: 0, calories: 0, minutes: 0 },
+    run: { count: 0, steps: 0, distanceKm: 0, calories: 0, minutes: 0 },
+    cycle: { count: 0, steps: 0, distanceKm: 0, calories: 0, minutes: 0 },
+    swim: { count: 0, steps: 0, distanceKm: 0, calories: 0, minutes: 0 },
+  };
+
+  let bestDistance = 0;
+  let bestCalories = 0;
+  let bestDuration = 0;
+
+  for (const s of cardioSessions) {
+    const steps = s.steps ?? 0;
+    if (s.date === todayKey) {
+      todaySteps += steps;
+      todayCalories += s.calories;
+      todayDistanceKm += s.distanceKm;
+      todayMinutes += s.durationMinutes;
+    }
+    if (s.date >= cutoff7) {
+      weekSteps += steps;
+      weekCalories += s.calories;
+      weekDistanceKm += s.distanceKm;
+      weekMinutes += s.durationMinutes;
+    }
+    if (s.date >= cutoff30) {
+      monthSteps += steps;
+      monthCalories += s.calories;
+      monthDistanceKm += s.distanceKm;
+      monthMinutes += s.durationMinutes;
+    }
+
+    const prev = byDate.get(s.date) ?? {
+      steps: 0,
+      calories: 0,
+      distanceKm: 0,
+      minutes: 0,
+    };
+    byDate.set(s.date, {
+      steps: prev.steps + steps,
+      calories: prev.calories + s.calories,
+      distanceKm: prev.distanceKm + s.distanceKm,
+      minutes: prev.minutes + s.durationMinutes,
+    });
+
+    const t = byType[s.type] ?? byType.walk;
+    t.count += 1;
+    t.steps += steps;
+    t.distanceKm += s.distanceKm;
+    t.calories += s.calories;
+    t.minutes += s.durationMinutes;
+
+    if (s.distanceKm > bestDistance) bestDistance = s.distanceKm;
+    if (s.calories > bestCalories) bestCalories = s.calories;
+    if (s.durationMinutes > bestDuration) bestDuration = s.durationMinutes;
+  }
+
+  let bestDaySteps = 0;
+  for (const v of byDate.values()) {
+    if (v.steps > bestDaySteps) bestDaySteps = v.steps;
+  }
+
+  // 14-day daily trend
+  const dailyTrend = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (13 - i));
+    const key = toDateKey(d);
+    const entry = byDate.get(key) ?? {
+      steps: 0,
+      calories: 0,
+      distanceKm: 0,
+      minutes: 0,
+    };
+    return {
+      date: key,
+      label: key.slice(5),
+      ...entry,
+      goalMet: entry.steps >= dailyStepGoal,
+    };
+  });
+
+  // Cardio streak (consecutive days up to today or yesterday with cardio)
+  let streak = 0;
+  const cursor = new Date();
+  if (!byDate.has(toDateKey(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (byDate.has(toDateKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return {
+    todaySteps,
+    todayCalories,
+    todayDistanceKm: Math.round(todayDistanceKm * 100) / 100,
+    todayMinutes,
+    todayGoalPct: Math.min(
+      100,
+      Math.round((todaySteps / Math.max(1, dailyStepGoal)) * 100),
+    ),
+    weekSteps,
+    weekAvgSteps: Math.round(weekSteps / 7),
+    weekCalories,
+    weekDistanceKm: Math.round(weekDistanceKm * 100) / 100,
+    weekMinutes,
+    monthSteps,
+    monthCalories,
+    monthDistanceKm: Math.round(monthDistanceKm * 100) / 100,
+    monthMinutes,
+    dailyTrend,
+    byType,
+    streak,
+    records: {
+      bestDaySteps,
+      bestDistance: Math.round(bestDistance * 100) / 100,
+      bestCalories,
+      bestDuration,
+    },
+  };
 }

@@ -15,6 +15,7 @@ import {
   fitnessRecoveryLogs,
   fitnessSavedMeals,
   fitnessTemplateExercises,
+  fitnessUserProfiles,
   fitnessWaterLogs,
   fitnessWorkoutExercises,
   fitnessWorkoutSessions,
@@ -123,6 +124,7 @@ export default class FitnessService {
       recoveryLogs,
       injuries,
       goals,
+      userProfileRows,
     ] = await Promise.all([
       db
         .select()
@@ -211,6 +213,11 @@ export default class FitnessService {
         .from(fitnessGoals)
         .where(eq(fitnessGoals.userId, userId))
         .orderBy(desc(fitnessGoals.createdAt)),
+      db
+        .select()
+        .from(fitnessUserProfiles)
+        .where(eq(fitnessUserProfiles.userId, userId))
+        .limit(1),
     ]);
 
     // Hydrate workout exercises & sets for user's sessions
@@ -279,6 +286,8 @@ export default class FitnessService {
       category: tpl.category,
       description: tpl.description,
       estimatedMinutes: tpl.estimatedMinutes,
+      isSystem: tpl.isSystem,
+      userId: tpl.userId ?? undefined,
       exercises: templateExercises
         .filter((te) => te.templateId === tpl.templateId)
         .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -297,6 +306,7 @@ export default class FitnessService {
     }
 
     const ns = nutritionSettingRows[0];
+    const up = userProfileRows[0];
 
     return {
       exercises: exercises.map((e) => ({
@@ -326,8 +336,12 @@ export default class FitnessService {
         id: c.cardioId,
         type: c.type,
         date: c.date,
+        steps: c.steps,
         distanceKm: c.distanceKm,
         durationMinutes: c.durationMinutes,
+        paceMinPerKm: c.paceMinPerKm ?? undefined,
+        strideLengthCm: c.strideLengthCm ?? undefined,
+        isAutoCalculated: c.isAutoCalculated,
         heartRateAvg: c.heartRateAvg ?? undefined,
         calories: c.calories,
         notes: c.notes ?? undefined,
@@ -440,6 +454,20 @@ export default class FitnessService {
         targetDate: g.targetDate,
         completed: g.completed,
       })),
+      userProfile: up
+        ? {
+            id: up.profileId,
+            heightCm: up.heightCm ?? undefined,
+            weightKg: up.weightKg ?? undefined,
+            age: up.age ?? undefined,
+            gender: up.gender ?? undefined,
+            activityLevel: up.activityLevel,
+            fitnessGoal: up.fitnessGoal,
+            dailyStepGoal: up.dailyStepGoal,
+            strideLengthCm: up.strideLengthCm ?? undefined,
+            isOnboarded: up.isOnboarded,
+          }
+        : null,
     };
   }
 
@@ -635,33 +663,345 @@ export default class FitnessService {
     return { deleted: true };
   }
 
-  // Log cardio session
+  // Upsert user fitness body profile (one-time onboarding + anytime updates)
+  async upsertUserProfile(
+    userId: string,
+    data: {
+      heightCm?: number;
+      weightKg?: number;
+      age?: number;
+      gender?: string;
+      activityLevel?: string;
+      fitnessGoal?: string;
+      dailyStepGoal?: number;
+      strideLengthCm?: number;
+      isOnboarded?: boolean;
+    },
+  ) {
+    const computedStride =
+      data.strideLengthCm ??
+      (data.heightCm
+        ? Math.round(
+            data.heightCm * (data.gender === "female" ? 0.413 : 0.415) * 10,
+          ) / 10
+        : undefined);
+
+    const [existing] = await db
+      .select()
+      .from(fitnessUserProfiles)
+      .where(eq(fitnessUserProfiles.userId, userId))
+      .limit(1);
+
+    let saved;
+    if (existing) {
+      const [updated] = await db
+        .update(fitnessUserProfiles)
+        .set({
+          heightCm: data.heightCm ?? existing.heightCm,
+          weightKg: data.weightKg ?? existing.weightKg,
+          age: data.age ?? existing.age,
+          gender: data.gender ?? existing.gender,
+          activityLevel: data.activityLevel ?? existing.activityLevel,
+          fitnessGoal: data.fitnessGoal ?? existing.fitnessGoal,
+          dailyStepGoal: data.dailyStepGoal ?? existing.dailyStepGoal,
+          strideLengthCm: computedStride ?? existing.strideLengthCm,
+          isOnboarded: data.isOnboarded ?? true,
+        })
+        .where(eq(fitnessUserProfiles.userId, userId))
+        .returning();
+      saved = updated;
+    } else {
+      const [inserted] = await db
+        .insert(fitnessUserProfiles)
+        .values({
+          userId,
+          heightCm: data.heightCm ?? null,
+          weightKg: data.weightKg ?? null,
+          age: data.age ?? null,
+          gender: data.gender ?? null,
+          activityLevel: data.activityLevel ?? "moderate",
+          fitnessGoal: data.fitnessGoal ?? "maintain",
+          dailyStepGoal: data.dailyStepGoal ?? 10000,
+          strideLengthCm: computedStride ?? null,
+          isOnboarded: data.isOnboarded ?? true,
+        })
+        .returning();
+      saved = inserted;
+    }
+
+    // Track weight update in body metrics history if weight changed or no metric today
+    if (data.weightKg && data.weightKg > 0) {
+      const today = new Date().toISOString().slice(0, 10);
+      const [todayMetric] = await db
+        .select()
+        .from(fitnessBodyMetrics)
+        .where(
+          and(
+            eq(fitnessBodyMetrics.userId, userId),
+            eq(fitnessBodyMetrics.date, today),
+          ),
+        )
+        .limit(1);
+
+      if (!todayMetric) {
+        await db.insert(fitnessBodyMetrics).values({
+          userId,
+          date: today,
+          weight: data.weightKg,
+        });
+      } else if (todayMetric.weight !== data.weightKg) {
+        await db
+          .update(fitnessBodyMetrics)
+          .set({ weight: data.weightKg })
+          .where(eq(fitnessBodyMetrics.metricId, todayMetric.metricId));
+      }
+    }
+
+    return saved;
+  }
+
+  // Create custom workout template
+  async createWorkoutTemplate(
+    userId: string,
+    data: {
+      name: string;
+      category: string;
+      description?: string;
+      estimatedMinutes?: number;
+      exercises: Array<{
+        exerciseId: string;
+        targetSets: number;
+        targetReps: string;
+        restSeconds: number;
+        supersetGroupId?: string;
+      }>;
+    },
+  ) {
+    const [created] = await db
+      .insert(fitnessWorkoutTemplates)
+      .values({
+        userId,
+        name: data.name,
+        category: data.category || "Custom",
+        description: data.description ?? "",
+        estimatedMinutes: data.estimatedMinutes ?? 45,
+        isSystem: false,
+      })
+      .returning();
+
+    if (!created) {
+      throw new AppError(
+        "INTERNAL_SERVER_ERROR",
+        "Failed to create workout template",
+      );
+    }
+
+    if (data.exercises.length > 0) {
+      await db.insert(fitnessTemplateExercises).values(
+        data.exercises.map((ex, idx) => ({
+          templateId: created.templateId,
+          exerciseId: ex.exerciseId,
+          sortOrder: idx,
+          targetSets: ex.targetSets,
+          targetReps: ex.targetReps,
+          restSeconds: ex.restSeconds,
+          supersetGroupId: ex.supersetGroupId ?? null,
+        })),
+      );
+    }
+
+    return created;
+  }
+
+  // Update user-owned workout template
+  async updateWorkoutTemplate(
+    userId: string,
+    data: {
+      templateId: string;
+      name: string;
+      category: string;
+      description?: string;
+      estimatedMinutes?: number;
+      exercises: Array<{
+        exerciseId: string;
+        targetSets: number;
+        targetReps: string;
+        restSeconds: number;
+        supersetGroupId?: string;
+      }>;
+    },
+  ) {
+    const [existing] = await db
+      .select()
+      .from(fitnessWorkoutTemplates)
+      .where(
+        and(
+          eq(fitnessWorkoutTemplates.templateId, data.templateId),
+          eq(fitnessWorkoutTemplates.userId, userId),
+        ),
+      )
+      .limit(1);
+
+    if (!existing || existing.isSystem) {
+      throw new AppError("NOT_FOUND", "Custom template not found");
+    }
+
+    const [updated] = await db
+      .update(fitnessWorkoutTemplates)
+      .set({
+        name: data.name,
+        category: data.category || "Custom",
+        description: data.description ?? "",
+        estimatedMinutes: data.estimatedMinutes ?? 45,
+      })
+      .where(eq(fitnessWorkoutTemplates.templateId, data.templateId))
+      .returning();
+
+    await db
+      .delete(fitnessTemplateExercises)
+      .where(eq(fitnessTemplateExercises.templateId, data.templateId));
+
+    if (data.exercises.length > 0) {
+      await db.insert(fitnessTemplateExercises).values(
+        data.exercises.map((ex, idx) => ({
+          templateId: data.templateId,
+          exerciseId: ex.exerciseId,
+          sortOrder: idx,
+          targetSets: ex.targetSets,
+          targetReps: ex.targetReps,
+          restSeconds: ex.restSeconds,
+          supersetGroupId: ex.supersetGroupId ?? null,
+        })),
+      );
+    }
+
+    return updated;
+  }
+
+  // Delete user-owned workout template
+  async deleteWorkoutTemplate(userId: string, templateId: string) {
+    const [existing] = await db
+      .select()
+      .from(fitnessWorkoutTemplates)
+      .where(
+        and(
+          eq(fitnessWorkoutTemplates.templateId, templateId),
+          eq(fitnessWorkoutTemplates.userId, userId),
+        ),
+      )
+      .limit(1);
+
+    if (!existing || existing.isSystem) {
+      throw new AppError("NOT_FOUND", "Custom template not found");
+    }
+
+    await db
+      .delete(fitnessWorkoutTemplates)
+      .where(eq(fitnessWorkoutTemplates.templateId, templateId));
+
+    return { deleted: true };
+  }
+
+  // Log cardio session with step & body-profile auto-calculation
   async addCardioSession(
     userId: string,
     data: {
       type: string;
       date: string;
-      distanceKm: number;
-      durationMinutes: number;
+      steps?: number;
+      distanceKm?: number;
+      durationMinutes?: number;
+      paceMinPerKm?: number;
+      strideLengthCm?: number;
+      isAutoCalculated?: boolean;
       heartRateAvg?: number;
-      calories: number;
+      calories?: number;
       notes?: string;
     },
   ) {
+    const [profile] = await db
+      .select()
+      .from(fitnessUserProfiles)
+      .where(eq(fitnessUserProfiles.userId, userId))
+      .limit(1);
+
+    const weightKg = profile?.weightKg ?? 70;
+    const heightCm = profile?.heightCm ?? 170;
+    const isWalkOrRun = data.type === "walk" || data.type === "run";
+    const defaultStride =
+      data.strideLengthCm ??
+      profile?.strideLengthCm ??
+      (data.type === "run"
+        ? Math.round(heightCm * 0.65 * 10) / 10
+        : Math.round(
+            heightCm * (profile?.gender === "female" ? 0.413 : 0.415) * 10,
+          ) / 10);
+
+    const steps = Math.max(0, data.steps ?? 0);
+    let distanceKm = data.distanceKm ?? 0;
+    if (isWalkOrRun && steps > 0 && distanceKm <= 0) {
+      distanceKm = Math.round(((steps * defaultStride) / 100000) * 100) / 100;
+    }
+
+    let durationMinutes = data.durationMinutes ?? 0;
+    if (durationMinutes <= 0 && steps > 0) {
+      const cadence = data.type === "run" ? 160 : 100;
+      durationMinutes = Math.max(1, Math.round(steps / cadence));
+    }
+    if (durationMinutes <= 0) durationMinutes = 1;
+
+    const metMap: Record<string, number> = {
+      walk: 3.5,
+      run: 9.8,
+      cycle: 7.5,
+      swim: 8.0,
+    };
+    const met = metMap[data.type] ?? 5.0;
+    let calories = data.calories ?? 0;
+    if (calories <= 0) {
+      calories = Math.max(
+        1,
+        Math.round(met * weightKg * (durationMinutes / 60)),
+      );
+    }
+
+    const paceMinPerKm =
+      data.paceMinPerKm ??
+      (distanceKm > 0
+        ? Math.round((durationMinutes / distanceKm) * 10) / 10
+        : null);
+
     const [created] = await db
       .insert(fitnessCardioSessions)
       .values({
         userId,
         type: data.type,
         date: data.date,
-        distanceKm: data.distanceKm,
-        durationMinutes: data.durationMinutes,
+        steps,
+        distanceKm,
+        durationMinutes,
+        paceMinPerKm,
+        strideLengthCm: isWalkOrRun ? defaultStride : null,
+        isAutoCalculated: data.isAutoCalculated ?? true,
         heartRateAvg: data.heartRateAvg ?? null,
-        calories: data.calories,
+        calories,
         notes: data.notes ?? null,
       })
       .returning();
     return created;
+  }
+
+  // Delete cardio session
+  async deleteCardioSession(userId: string, cardioId: string) {
+    await db
+      .delete(fitnessCardioSessions)
+      .where(
+        and(
+          eq(fitnessCardioSessions.cardioId, cardioId),
+          eq(fitnessCardioSessions.userId, userId),
+        ),
+      );
+    return { deleted: true };
   }
 
   // Create bodyweight skill or mobility routine
@@ -909,6 +1249,21 @@ export default class FitnessService {
         thighsCm: data.thighsCm ?? null,
       })
       .returning();
+
+    // Keep user profile weight in sync when logging a body metric
+    const [existingProfile] = await db
+      .select()
+      .from(fitnessUserProfiles)
+      .where(eq(fitnessUserProfiles.userId, userId))
+      .limit(1);
+
+    if (existingProfile) {
+      await db
+        .update(fitnessUserProfiles)
+        .set({ weightKg: data.weight })
+        .where(eq(fitnessUserProfiles.userId, userId));
+    }
+
     return created;
   }
 

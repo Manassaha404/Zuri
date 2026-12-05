@@ -60,11 +60,64 @@ export const programIdDto = z.object({
 export const addCardioDto = z.object({
   type: z.string().trim().min(1),
   date: z.string().trim().min(1),
-  distanceKm: z.number().min(0),
-  durationMinutes: z.number().int().min(1),
+  steps: z.number().int().min(0).optional(),
+  distanceKm: z.number().min(0).optional(),
+  durationMinutes: z.number().int().min(0).optional(),
+  paceMinPerKm: z.number().min(0).optional(),
+  strideLengthCm: z.number().min(20).max(250).optional(),
+  isAutoCalculated: z.boolean().optional(),
   heartRateAvg: z.number().int().optional(),
-  calories: z.number().int().min(0),
+  calories: z.number().int().min(0).optional(),
   notes: z.string().optional(),
+});
+
+export const cardioIdDto = z.object({
+  cardioId: z.string().uuid(),
+});
+
+export const upsertUserProfileDto = z.object({
+  heightCm: z.number().min(50).max(300).optional(),
+  weightKg: z.number().min(20).max(500).optional(),
+  age: z.number().int().min(10).max(120).optional(),
+  gender: z.enum(["male", "female", "other"]).optional(),
+  activityLevel: z
+    .enum(["sedentary", "light", "moderate", "active", "very_active"])
+    .optional(),
+  fitnessGoal: z
+    .enum(["lose_weight", "maintain", "build_muscle", "endurance"])
+    .optional(),
+  dailyStepGoal: z.number().int().min(500).max(100000).optional(),
+  strideLengthCm: z.number().min(20).max(250).optional(),
+  isOnboarded: z.boolean().optional(),
+});
+
+export const templateExerciseInputDto = z.object({
+  exerciseId: z.string().uuid(),
+  targetSets: z.number().int().min(1).max(20),
+  targetReps: z.string().trim().min(1),
+  restSeconds: z.number().int().min(0).max(600),
+  supersetGroupId: z.string().optional(),
+});
+
+export const createWorkoutTemplateDto = z.object({
+  name: z.string().trim().min(1),
+  category: z.string().trim().min(1).default("Custom"),
+  description: z.string().optional(),
+  estimatedMinutes: z.number().int().min(5).max(360).optional(),
+  exercises: z.array(templateExerciseInputDto).min(1),
+});
+
+export const updateWorkoutTemplateDto = z.object({
+  templateId: z.string().uuid(),
+  name: z.string().trim().min(1),
+  category: z.string().trim().min(1).default("Custom"),
+  description: z.string().optional(),
+  estimatedMinutes: z.number().int().min(5).max(360).optional(),
+  exercises: z.array(templateExerciseInputDto).min(1),
+});
+
+export const templateIdDto = z.object({
+  templateId: z.string().uuid(),
 });
 
 export const createSkillDto = z.object({
