@@ -82,6 +82,203 @@ export async function fetchYouTubeMetadata(videoId: string): Promise<{
   };
 }
 
+type CaptionTrack = {
+  baseUrl?: string;
+  languageCode?: string;
+  kind?: string;
+};
+
+type TranscriptSegment = {
+  text: string;
+  offsetMs: number;
+};
+
+const INNERTUBE_PLAYER_URL =
+  "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
+
+const INNERTUBE_CLIENTS = [
+  {
+    name: "IOS",
+    context: {
+      client: {
+        clientName: "IOS",
+        clientVersion: "20.10.4",
+        deviceMake: "Apple",
+        deviceModel: "iPhone16,2",
+        hl: "en",
+        gl: "US",
+      },
+    },
+    userAgent:
+      "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)",
+  },
+  {
+    name: "ANDROID",
+    context: {
+      client: {
+        clientName: "ANDROID",
+        clientVersion: "20.10.38",
+        androidSdkVersion: 34,
+        hl: "en",
+        gl: "US",
+      },
+    },
+    userAgent:
+      "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
+  },
+  {
+    name: "WEB",
+    context: {
+      client: {
+        clientName: "WEB",
+        clientVersion: "2.20250312.04.00",
+        hl: "en",
+        gl: "US",
+      },
+    },
+    userAgent:
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+  },
+] as const;
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) =>
+      String.fromCodePoint(parseInt(hex, 16)),
+    )
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)));
+}
+
+function selectPreferredCaptionTrack(
+  tracks: CaptionTrack[],
+): CaptionTrack | undefined {
+  const valid = tracks.filter((t) => Boolean(t?.baseUrl));
+  if (valid.length === 0) return undefined;
+
+  const isEnglish = (code?: string) =>
+    Boolean(code && /^en(-|$)/i.test(code.trim()));
+
+  // Prefer manual English, then auto-generated English, then any manual, then first available
+  return (
+    valid.find((t) => isEnglish(t.languageCode) && t.kind !== "asr") ??
+    valid.find((t) => isEnglish(t.languageCode)) ??
+    valid.find((t) => t.kind !== "asr") ??
+    valid[0]
+  );
+}
+
+function parseTranscriptXmlBody(xml: string): TranscriptSegment[] {
+  const segments: TranscriptSegment[] = [];
+
+  // 1. srv3 format: <p t="ms" d="ms"><s>word</s>...</p>
+  const pRegex = /<p\s+[^>]*t="(\d+)"[^>]*>([\s\S]*?)<\/p>/g;
+  let match: RegExpExecArray | null;
+  while ((match = pRegex.exec(xml)) !== null) {
+    const offsetMs = parseInt(match[1] ?? "0", 10);
+    const inner = match[2] ?? "";
+    let text = "";
+    const sRegex = /<s[^>]*>([^<]*)<\/s>/g;
+    let sMatch: RegExpExecArray | null;
+    while ((sMatch = sRegex.exec(inner)) !== null) {
+      text += sMatch[1] ?? "";
+    }
+    if (!text) {
+      text = inner.replace(/<[^>]+>/g, "");
+    }
+    text = decodeHtmlEntities(text).replace(/\s+/g, " ").trim();
+    if (text) {
+      segments.push({ text, offsetMs });
+    }
+  }
+  if (segments.length > 0) return segments;
+
+  // 2. Classic format: <text start="seconds" dur="seconds">content</text>
+  const textRegex = /<text\s+start="([^"]*)"[^>]*>([\s\S]*?)<\/text>/g;
+  while ((match = textRegex.exec(xml)) !== null) {
+    const startSec = parseFloat(match[1] ?? "0");
+    const raw = (match[2] ?? "").replace(/<[^>]+>/g, "");
+    const text = decodeHtmlEntities(raw).replace(/\s+/g, " ").trim();
+    if (text) {
+      segments.push({
+        text,
+        offsetMs: Number.isFinite(startSec) ? Math.round(startSec * 1000) : 0,
+      });
+    }
+  }
+  return segments;
+}
+
+async function fetchTranscriptViaInnerTube(
+  videoId: string,
+): Promise<TranscriptSegment[] | null> {
+  for (const client of INNERTUBE_CLIENTS) {
+    try {
+      const playerRes = await fetch(INNERTUBE_PLAYER_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": client.userAgent,
+        },
+        body: JSON.stringify({
+          context: client.context,
+          videoId,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!playerRes.ok) continue;
+
+      const data = (await playerRes.json()) as {
+        captions?: {
+          playerCaptionsTracklistRenderer?: {
+            captionTracks?: CaptionTrack[];
+          };
+        };
+      };
+      const tracks =
+        data?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+      if (!Array.isArray(tracks) || tracks.length === 0) continue;
+
+      const track = selectPreferredCaptionTrack(tracks);
+      if (!track?.baseUrl) continue;
+
+      const captionUrl = new URL(track.baseUrl);
+      if (!captionUrl.hostname.endsWith(".youtube.com")) continue;
+
+      // Try srv3 first, then raw baseUrl
+      const candidateUrls = [
+        (() => {
+          const u = new URL(captionUrl.toString());
+          if (!u.searchParams.has("fmt")) u.searchParams.set("fmt", "srv3");
+          return u.toString();
+        })(),
+        captionUrl.toString(),
+      ];
+
+      for (const url of candidateUrls) {
+        const capRes = await fetch(url, {
+          headers: { "User-Agent": client.userAgent },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!capRes.ok) continue;
+        const body = await capRes.text();
+        const parsed = parseTranscriptXmlBody(body);
+        if (parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Try next InnerTube client
+    }
+  }
+  return null;
+}
+
 // Load YouTube video transcript and convert to LangChain Document
 export async function loadYouTubeTranscript(
   source: string,
@@ -93,22 +290,35 @@ export async function loadYouTubeTranscript(
 
   const { title, author } = await fetchYouTubeMetadata(videoId);
 
-  let rawTranscript: TranscriptResponse[] = [];
-  try {
-    rawTranscript = await YoutubeTranscript.fetchTranscript(videoId);
-  } catch (err: unknown) {
-    const errMsg = err instanceof Error ? err.message : String(err);
-    console.error(
-      `[YouTubeLoader] Failed fetching transcript for ${videoId}:`,
-      errMsg,
-    );
-    throw new AppError(
-      "BAD_REQUEST",
-      `Unable to load transcript for YouTube video "${title}" (${videoId}). Please ensure the video has closed captions/subtitles available.`,
-    );
+  let segments: TranscriptSegment[] = [];
+  const innerTubeSegments = await fetchTranscriptViaInnerTube(videoId);
+  if (innerTubeSegments && innerTubeSegments.length > 0) {
+    segments = innerTubeSegments;
+  } else {
+    let rawTranscript: TranscriptResponse[] = [];
+    try {
+      rawTranscript = await YoutubeTranscript.fetchTranscript(videoId);
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      console.error(
+        `[YouTubeLoader] Failed fetching transcript for ${videoId}:`,
+        errMsg,
+      );
+      throw new AppError(
+        "BAD_REQUEST",
+        `Unable to load transcript for YouTube video "${title}" (${videoId}). Please ensure the video has closed captions/subtitles available.`,
+      );
+    }
+
+    segments = (rawTranscript ?? [])
+      .map((entry) => ({
+        text: decodeHtmlEntities(entry.text).replace(/\s+/g, " ").trim(),
+        offsetMs: entry.offset,
+      }))
+      .filter((s) => Boolean(s.text));
   }
 
-  if (!rawTranscript || rawTranscript.length === 0) {
+  if (segments.length === 0) {
     throw new AppError(
       "BAD_REQUEST",
       `No transcript tracks found for YouTube video "${title}" (${videoId}).`,
@@ -116,9 +326,9 @@ export async function loadYouTubeTranscript(
   }
 
   // Format into timestamped lines
-  const formattedLines = rawTranscript.map((entry) => {
-    const ts = formatTranscriptTimestamp(entry.offset);
-    return `${ts} ${entry.text.trim()}`;
+  const formattedLines = segments.map((entry) => {
+    const ts = formatTranscriptTimestamp(entry.offsetMs);
+    return `${ts} ${entry.text}`;
   });
 
   const pageContent = [

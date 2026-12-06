@@ -16,7 +16,7 @@ import {
 import { store } from "./pg-for-agent";
 import { MemoryType } from "./model";
 import loadAnyDocument from "./doc-loader";
-import { vectorStore } from "./vectorStore";
+import { ensureVectorStoreReady, vectorStore } from "./vectorStore";
 import {
   ToolService,
   type UserConnectedAccount,
@@ -71,10 +71,7 @@ class AgentService {
             msgChunk.tool_calls.length > 0);
         if (isToolCallChunk) continue;
 
-        if (
-          isAiChunk &&
-          (node === "llm_call" || node === "rag_node" || node === "generate")
-        ) {
+        if (isAiChunk && node === "llm_call") {
           const text =
             typeof msgChunk.content === "string"
               ? msgChunk.content
@@ -814,6 +811,7 @@ class AgentService {
       }
 
       if (chunks.length > 0) {
+        await ensureVectorStoreReady();
         await vectorStore.addDocuments(chunks);
         if (metadataOptions?.conversationId) {
           await redis
