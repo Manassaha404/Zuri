@@ -10,9 +10,9 @@ services:
     container_name: postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: zuri
-      POSTGRES_PASSWORD: zuri
-      POSTGRES_DB: zuri
+      POSTGRES_USER: ${POSTGRES_USER:-zuri}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zuri}
+      POSTGRES_DB: ${POSTGRES_DB:-zuri}
     expose:
       - "5432"
     ports:
@@ -22,7 +22,7 @@ services:
     networks:
       - zuri_network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U zuri -d zuri"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-zuri} -d ${POSTGRES_DB:-zuri}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -82,7 +82,7 @@ services:
     env_file:
       - ./env/api.env
     environment:
-      DATABASE_URL: postgresql://zuri:zuri@postgres:5432/zuri
+      DATABASE_URL: postgresql://${POSTGRES_USER:-zuri}:${POSTGRES_PASSWORD:-zuri}@postgres:5432/${POSTGRES_DB:-zuri}
       REDIS_URL: redis://redis:6379
       QDRANT_URL: http://qdrant:6333
       PORT: 8000
@@ -109,7 +109,7 @@ services:
     env_file:
       - ./env/mcp.env
     environment:
-      DATABASE_URL: postgresql://zuri:zuri@postgres:5432/zuri
+      DATABASE_URL: postgresql://${POSTGRES_USER:-zuri}:${POSTGRES_PASSWORD:-zuri}@postgres:5432/${POSTGRES_DB:-zuri}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       PORT: 9000

@@ -110,11 +110,19 @@ jobs:
             export DOCKERHUB_USERNAME=${{ secrets.DOCKERHUB_USERNAME }}
             export TAG=latest
 
-            cat > .env <<EOF
-            DOCKERHUB_USERNAME=${DOCKERHUB_USERNAME}
-            TAG=${TAG}
+            cat > .env <<'EOF'
+            DOCKERHUB_USERNAME=${{ secrets.DOCKERHUB_USERNAME }}
+            TAG=latest
+            POSTGRES_USER=${{ secrets.POSTGRES_USER }}
+            POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+            POSTGRES_DB=${{ secrets.POSTGRES_DB }}
             EOF
             chmod 600 .env
+
+            if ! grep -qE '^POSTGRES_USER=.+' .env || ! grep -qE '^POSTGRES_PASSWORD=.+' .env; then
+              echo "ERROR: POSTGRES_USER and POSTGRES_PASSWORD secrets must be set!"
+              exit 1
+            fi
 
             # Login to Docker Hub
             echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${DOCKERHUB_USERNAME}" --password-stdin
