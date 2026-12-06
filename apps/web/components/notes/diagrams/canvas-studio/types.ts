@@ -130,6 +130,7 @@ export interface DiagramElement {
   // Image & Icon specific
   imageUrl?: string;
   iconName?: string;
+  iconPath?: string;
   customSvg?: string;
 
   // Swimlane / Frame specific

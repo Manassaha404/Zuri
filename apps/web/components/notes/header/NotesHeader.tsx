@@ -175,15 +175,15 @@ export function NotesHeader() {
             </button>
           )}
 
-          {/* Page Diagram */}
+          {/* Page Diagram (PC only) */}
           <button
             type="button"
             onClick={() => openPageDiagram(page.pageId)}
-            className="flex items-center gap-1.5 rounded-xl border border-[var(--h)] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[var(--b)] hover:bg-[var(--s)] hover:text-[var(--i)] transition-colors"
+            className="hidden lg:flex items-center gap-1.5 rounded-xl border border-[var(--h)] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[var(--b)] hover:bg-[var(--s)] hover:text-[var(--i)] transition-colors"
             title="Open canvas diagram for this page"
           >
             <Layers className="h-4 w-4 text-[var(--m)]" />
-            <span className="hidden md:inline">Diagram</span>
+            <span>Diagram</span>
           </button>
           {/* More options menu */}
           <div className="relative">

@@ -297,6 +297,7 @@ export function StudioCanvas({
     activeTool,
     selectedShapeType,
     selectedIconId,
+    selectedIconPath,
     selectedIds,
     hoveredId,
     hoveredAnchor,
@@ -352,6 +353,7 @@ export function StudioCanvas({
       activeTool: s.activeTool,
       selectedShapeType: s.selectedShapeType,
       selectedIconId: s.selectedIconId,
+      selectedIconPath: s.selectedIconPath,
       selectedIds: s.selectedIds,
       hoveredId: s.hoveredId,
       hoveredAnchor: s.hoveredAnchor,
@@ -1506,6 +1508,7 @@ export function StudioCanvas({
         const newEl = addElement({
           type: "icon",
           iconName: selectedIconId,
+          iconPath: selectedIconPath || undefined,
           x: minX,
           y: minY,
           width: finalW,
@@ -2191,6 +2194,7 @@ export function StudioCanvas({
                       id: "preview-icon",
                       type: "icon",
                       iconName: selectedIconId,
+                      iconPath: selectedIconPath || undefined,
                       x: 0,
                       y: 0,
                       width: Math.max(

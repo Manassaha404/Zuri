@@ -1,6 +1,7 @@
 "use client";
 
 // Full unified hand-crafted visual diagram studio web app
+import dynamic from "next/dynamic";
 import { useRef, useState, useEffect } from "react";
 import { useDiagramStudioStore } from "@/store/diagramStudioStore";
 import { StudioToolbar } from "./StudioToolbar";
@@ -9,8 +10,12 @@ import { PropertiesPanel } from "./PropertiesPanel";
 import { MiniMap } from "./MiniMap";
 import { QuickAddPopover } from "./QuickAddPopover";
 import { ContextMenu } from "./ContextMenu";
-import { IconsModal } from "./IconsModal";
 import { Point } from "./geometry";
+
+const IconsModal = dynamic(
+  () => import("./IconsModal").then((m) => m.IconsModal),
+  { ssr: false },
+);
 
 interface DiagramStudioAppProps {
   onBack?: () => void;
@@ -120,7 +125,12 @@ export function DiagramStudioApp({
         )}
       </div>
 
-      <IconsModal isOpen={isIconsOpen} onClose={() => setIsIconsOpen(false)} />
+      {isIconsOpen && (
+        <IconsModal
+          isOpen={isIconsOpen}
+          onClose={() => setIsIconsOpen(false)}
+        />
+      )}
     </div>
   );
 }

@@ -1,10 +1,58 @@
 "use client";
 
 // High-fidelity SVG shape renderers for all flowchart and general shapes
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState, useEffect } from "react";
+import { DynamicIcon, type IconName } from "lucide-react/dynamic";
 import { DiagramElement } from "./types";
-import { getIconItem } from "./icons";
+import { toLucideKebabName } from "./icons";
 import { wrapText, getElementTextPadding } from "./geometry";
+
+/** Fallback renderer for legacy saved simple-icons elements that lack an inline iconPath. */
+function LegacySimpleIcon({
+  iconKey,
+  width,
+  height,
+  fill,
+}: {
+  iconKey: string;
+  width: number;
+  height: number;
+  fill: string;
+}) {
+  const [path, setPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    import("simple-icons").then((mod) => {
+      if (cancelled) return;
+      const raw = (mod as unknown as Record<string, { path?: string }>)[
+        iconKey
+      ];
+      if (raw?.path) {
+        setPath(raw.path);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [iconKey]);
+
+  if (!path) return null;
+
+  return (
+    <svg
+      x={0}
+      y={0}
+      width={width}
+      height={height}
+      viewBox="0 0 24 24"
+      preserveAspectRatio="none"
+      className="overflow-visible pointer-events-auto"
+    >
+      <path d={path} fill={fill} />
+    </svg>
+  );
+}
 
 interface ShapeRendererProps {
   element: DiagramElement;
@@ -350,9 +398,15 @@ export const ShapeRenderer = memo(function ShapeRenderer({
       }
 
       case "icon": {
-        const item = getIconItem(element.iconName);
         // Default stroke color is white in dark mode and black in light mode (var(--i)), with transparent fill and no border
         const iconColor = stroke || "var(--i)";
+        const iconName = element.iconName || "";
+        const isSimpleIcon = iconName.startsWith("si:");
+        const lucidePascal = iconName.startsWith("lucide:")
+          ? iconName.slice("lucide:".length)
+          : !isSimpleIcon
+            ? iconName
+            : "";
 
         return (
           <g className="cursor-pointer select-none">
@@ -366,7 +420,7 @@ export const ShapeRenderer = memo(function ShapeRenderer({
               stroke="none"
               className="pointer-events-auto"
             />
-            {item?.source === "simple-icons" && item.path ? (
+            {element.iconPath ? (
               <svg
                 x={0}
                 y={0}
@@ -376,9 +430,16 @@ export const ShapeRenderer = memo(function ShapeRenderer({
                 preserveAspectRatio="none"
                 className="overflow-visible pointer-events-auto"
               >
-                <path d={item.path} fill={iconColor} />
+                <path d={element.iconPath} fill={iconColor} />
               </svg>
-            ) : item?.icon ? (
+            ) : isSimpleIcon ? (
+              <LegacySimpleIcon
+                iconKey={iconName.slice("si:".length)}
+                width={width}
+                height={height}
+                fill={iconColor}
+              />
+            ) : lucidePascal ? (
               <svg
                 x={0}
                 y={0}
@@ -388,7 +449,8 @@ export const ShapeRenderer = memo(function ShapeRenderer({
                 preserveAspectRatio="none"
                 className="overflow-visible pointer-events-auto"
               >
-                <item.icon
+                <DynamicIcon
+                  name={toLucideKebabName(lucidePascal) as IconName}
                   width="100%"
                   height="100%"
                   stroke={iconColor}
