@@ -15,7 +15,9 @@ import {
   crossFileComparisonJudge,
   docSummeryLLM,
 } from "../model";
-import { vectorStore } from "../vectorStore";
+import { ensureVectorStoreReady, vectorStore } from "../vectorStore";
+import { textOf } from "../utils";
+import { extractYouTubeVideoId } from "../youtube";
 
 export const stepBackQuery: GraphNode<typeof RagState> = async (state) => {
   const prompt = `You are a query refinement engine. Rewrite the user's message into one improved search query for vector search and web search. Do NOT answer the question.
@@ -42,8 +44,8 @@ Output: React latest version new features release notes 2026
 Input: hey thanks!
 Output: hey thanks!`;
   const response = await nanoModel.invoke(prompt);
-  const content = response?.content;
-  return { refineQuery: typeof content === "string" ? content : state.query };
+  const refined = textOf(response?.content).trim();
+  return { refineQuery: refined || state.query };
 };
 
 export const checkIfFullFileContextNeeded: GraphNode<typeof RagState> = async (
@@ -91,11 +93,18 @@ export const retrieve: GraphNode<typeof RagState> = async (
     label: "Searching uploaded documents…",
     detail: state.refineQuery || state.query,
   });
+  await ensureVectorStoreReady();
+
   const { isFullFileContextNeeded, targetFileUrls } = state;
 
-  const mustClauses: any[] = [];
+  const normalizedTargetUrls = (targetFileUrls ?? []).map((url) => {
+    const ytId = extractYouTubeVideoId(url);
+    return ytId ? `https://www.youtube.com/watch?v=${ytId}` : url;
+  });
+
+  const baseClauses: any[] = [];
   if (state.conversationId) {
-    mustClauses.push({
+    baseClauses.push({
       key: "metadata.conversationId",
       match: {
         value: state.conversationId,
@@ -103,18 +112,20 @@ export const retrieve: GraphNode<typeof RagState> = async (
     });
   }
 
+  const mustClauses: any[] = [...baseClauses];
+
   // Filter by metadata.source to isolate chunks from target file(s)
-  if (targetFileUrls && targetFileUrls.length > 0) {
-    if (targetFileUrls.length === 1) {
+  if (normalizedTargetUrls.length > 0) {
+    if (normalizedTargetUrls.length === 1) {
       mustClauses.push({
         key: "metadata.source",
         match: {
-          value: targetFileUrls[0],
+          value: normalizedTargetUrls[0],
         },
       });
     } else {
       mustClauses.push({
-        should: targetFileUrls.map((url) => ({
+        should: normalizedTargetUrls.map((url) => ({
           key: "metadata.source",
           match: {
             value: url,
@@ -129,11 +140,20 @@ export const retrieve: GraphNode<typeof RagState> = async (
   if (isFullFileContextNeeded) {
     k = 100;
   }
-  const docs = await vectorStore.similaritySearch(
-    state.refineQuery || state.query,
-    k,
-    filter,
-  );
+  const searchQuery = state.refineQuery || state.query;
+  let docs = await vectorStore.similaritySearch(searchQuery, k, filter);
+
+  // Fallback to conversation-wide search if source-filtered search returned nothing
+  if (
+    docs.length === 0 &&
+    normalizedTargetUrls.length > 0 &&
+    baseClauses.length > 0
+  ) {
+    docs = await vectorStore.similaritySearch(searchQuery, k, {
+      must: baseClauses,
+    });
+  }
+
   return { docs };
 };
 
@@ -329,9 +349,19 @@ export const generate: GraphNode<typeof RagState> = async (
     step: "rag_generate",
     label: "Synthesizing document findings…",
   });
-  const context = state.isFullFileContextNeeded
-    ? state.good_docs.map((d, i) => `[${i + 1}] ${d.pageContent}`).join("\n\n")
-    : state.docs.map((d, i) => `[${i + 1}] ${d.pageContent}`).join("\n\n");
+  const sourceDocs =
+    state.good_docs && state.good_docs.length > 0
+      ? state.good_docs
+      : state.docs;
+  const context = sourceDocs
+    .map((d, i) => `[${i + 1}] ${d.pageContent}`)
+    .join("\n\n");
+
+  if (!context.trim()) {
+    return {
+      answer: "No relevant information found in the documents or web search.",
+    };
+  }
 
   const response = await model.invoke(
     `Answer the query comprehensively using the context below. Synthesize all relevant key topics, arguments, details, and timestamps found in the context.
@@ -342,6 +372,6 @@ export const generate: GraphNode<typeof RagState> = async (
   );
 
   return {
-    answer: String(response?.content)?.trim(),
+    answer: textOf(response?.content).trim(),
   };
 };

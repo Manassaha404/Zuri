@@ -34,8 +34,18 @@ export const splitter = new RecursiveCharacterTextSplitter({
 });
 
 // convert message content to plain string
-export const textOf = (content: unknown): string =>
-  typeof content === "string" ? content : JSON.stringify(content);
+export const textOf = (content: unknown): string => {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((c: any) =>
+        typeof c === "string" ? c : c?.type === "text" ? (c.text ?? "") : "",
+      )
+      .join("");
+  }
+  if (content == null) return "";
+  return JSON.stringify(content);
+};
 
 // find latest message of given type (human or ai)
 export const lastOfType = (messages: any[], type: "human" | "ai") =>

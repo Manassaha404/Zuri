@@ -8,6 +8,8 @@ export const vectorStore = new QdrantVectorStore(embeddings, {
   collectionName: "zuri-rag",
 });
 
+let vectorStoreReadyPromise: Promise<void> | null = null;
+
 // Setup vector store collection
 export const setupVectorStore = async () => {
   await vectorStore.ensureCollection();
@@ -19,4 +21,15 @@ export const setupVectorStore = async () => {
   } catch {
     // Ignore if payload index already exists
   }
+};
+
+// Ensure collection and payload index exist once per process
+export const ensureVectorStoreReady = async () => {
+  if (!vectorStoreReadyPromise) {
+    vectorStoreReadyPromise = setupVectorStore().catch((err) => {
+      vectorStoreReadyPromise = null;
+      throw err;
+    });
+  }
+  return vectorStoreReadyPromise;
 };
