@@ -44,6 +44,7 @@ import { useLogout } from "@/hook/auth/useLogout";
 import { DeleteConversationModal } from "./DeleteConversationModal";
 import { MemoryModal } from "./MemoryModal";
 import { ConnectorsModal } from "./ConnectorsModal";
+import { HelpModal } from "./help/HelpModal";
 import { useCredits } from "@/hook/payment";
 import { ZuriLogo } from "@/components/ui/avatar-logo/ZuriLogo";
 
@@ -229,6 +230,7 @@ export function Sidebar({
 
   const [connectorsModalOpen, setConnectorsModalOpen] = useState(false);
   const [memoryModalOpen, setMemoryModalOpen] = useState(false);
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
   const { balance: creditBalance } = useCredits(true);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [tempMemory, setTempMemory] = useState(memory);
@@ -377,6 +379,12 @@ export function Sidebar({
       <MemoryModal
         isOpen={memoryModalOpen}
         onClose={() => setMemoryModalOpen(false)}
+      />
+
+      {/* Help & MCP User Guide Dialog */}
+      <HelpModal
+        isOpen={helpModalOpen}
+        onClose={() => setHelpModalOpen(false)}
       />
 
       {/* Delete Conversation Confirmation Dialog */}
@@ -921,7 +929,7 @@ export function Sidebar({
                     type="button"
                     onClick={() => {
                       setUserDropdownOpen(false);
-                      window.alert("Need help? Reach out at support@zuri.chat");
+                      setHelpModalOpen(true);
                     }}
                     className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[var(--i)] hover:bg-[var(--s)] transition-colors text-left"
                   >

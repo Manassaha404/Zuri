@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { ChatMessage } from "./types";
+import type { SidebarFeatureId } from "./Sidebar";
 import { EmptyState } from "./EmptyState";
 import { MessageBubble } from "./MessageBubble";
 import { ChatComposer } from "./ChatComposer";
@@ -25,6 +26,7 @@ interface ChatInterfaceProps {
   onPinMessage: (title: string) => void;
   userName?: string;
   onOpenCredits?: () => void;
+  onSelectFeature?: (feature: SidebarFeatureId | null) => void;
 }
 
 export function ChatInterface({
@@ -33,6 +35,7 @@ export function ChatInterface({
   onPinMessage,
   userName = "alex",
   onOpenCredits,
+  onSelectFeature,
 }: ChatInterfaceProps) {
   const agent = useAgent();
   const {
@@ -232,6 +235,7 @@ export function ChatInterface({
           onSetInput={setInput}
           onFocusTextarea={() => textareaRef.current?.focus()}
           userName={userName}
+          onSelectFeature={onSelectFeature}
         />
       ) : (
         <div className="ms flex-1 no-scrollbar">

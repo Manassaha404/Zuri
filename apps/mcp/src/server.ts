@@ -1,4 +1,6 @@
 import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
 import { FastMCP } from "fastmcp";
 import jwt from "jsonwebtoken";
 import AuthServices from "@repo/services/auth";
@@ -208,6 +210,33 @@ app.use("*", async (c, next) => {
 });
 app.route("/", oauthRoutes);
 app.route("/", authRoutes);
+function servePublicAsset(filename: string, contentType: string) {
+  const candidates = [
+    path.resolve(__dirname, "../public", filename),
+    path.resolve(process.cwd(), "public", filename),
+    path.resolve(process.cwd(), "apps/mcp/public", filename),
+  ];
+  const filePath = candidates.find((p) => fs.existsSync(p));
+  if (!filePath) {
+    return null;
+  }
+  const buffer = fs.readFileSync(filePath);
+  return new Response(new Uint8Array(buffer), {
+    status: 200,
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "public, max-age=86400",
+    },
+  });
+}
+
+app.get("/logo.jpeg", (c) => {
+  return servePublicAsset("logo.jpeg", "image/jpeg") ?? c.notFound();
+});
+
+app.get("/favicon.ico", (c) => {
+  return servePublicAsset("favicon.ico", "image/x-icon") ?? c.notFound();
+});
 app.get("/health", (c) => {
   return c.json({
     status: "ok",

@@ -305,6 +305,7 @@ export default function DashboardPage() {
               onPinMessage={pinMessage}
               userName={user.name}
               onOpenCredits={() => setActiveFeature("credits")}
+              onSelectFeature={setActiveFeature}
             />
           </>
         )}
