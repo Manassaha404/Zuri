@@ -38,11 +38,13 @@ export function CodeBlock({ block }: CodeBlockProps) {
   const language = (block.content as any)?.language || "typescript";
   const caption = (block.content as any)?.caption;
 
-  // Local buffered code — flush to store only on blur
+  // Local buffered code — sync from store only when not actively editing
   const [localCode, setLocalCode] = useState(rawCode);
   useEffect(() => {
-    setLocalCode(rawCode);
-  }, [rawCode]);
+    if (!isEditing) {
+      setLocalCode(rawCode);
+    }
+  }, [rawCode, isEditing]);
 
   // Auto-resize without changing rows — prevents shake
   useEffect(() => {
@@ -131,7 +133,16 @@ export function CodeBlock({ block }: CodeBlockProps) {
             ref={textareaRef}
             autoFocus
             value={localCode}
-            onChange={(e) => setLocalCode(e.target.value)}
+            onChange={(e) => {
+              const nextCode = e.target.value;
+              setLocalCode(nextCode);
+              updateBlockContent(block.blockId, {
+                type: "code",
+                language,
+                code: nextCode,
+                caption,
+              });
+            }}
             onBlur={handleCodeBlur}
             rows={1}
             className="w-full bg-transparent text-[var(--i)] outline-none resize-none overflow-hidden font-mono text-[15px] sm:text-[16px] leading-[1.7] min-h-[5em]"

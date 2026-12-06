@@ -178,7 +178,7 @@ export function DiagramModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 animate-in fade-in-0 select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 animate-in fade-in-0 select-none">
       <div className="w-full max-w-[96vw] h-[92vh] rounded-2xl border border-[var(--h)] bg-[var(--bg)] shadow-2xl flex flex-col overflow-hidden">
         {/* Header - Diagram has no separate name, directly bound to page */}
         <div className="flex items-center justify-between border-b border-[var(--h)] bg-[var(--s)]/70 px-6 py-3">

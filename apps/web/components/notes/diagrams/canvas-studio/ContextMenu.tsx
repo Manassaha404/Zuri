@@ -1,6 +1,7 @@
 "use client";
 
 // Right-click context menu offering copy, paste, duplicate, ordering, grouping, and alignment
+import { useShallow } from "zustand/react/shallow";
 import { useDiagramStudioStore } from "@/store/diagramStudioStore";
 import {
   Copy,
@@ -36,7 +37,22 @@ export function ContextMenu({ x, y, onClose }: ContextMenuProps) {
     groupSelected,
     ungroupSelected,
     toggleLockSelected,
-  } = useDiagramStudioStore();
+  } = useDiagramStudioStore(
+    useShallow((s) => ({
+      selectedIds: s.selectedIds,
+      elements: s.elements,
+      copySelected: s.copySelected,
+      cutSelected: s.cutSelected,
+      paste: s.paste,
+      duplicateSelected: s.duplicateSelected,
+      deleteSelected: s.deleteSelected,
+      bringToFront: s.bringToFront,
+      sendToBack: s.sendToBack,
+      groupSelected: s.groupSelected,
+      ungroupSelected: s.ungroupSelected,
+      toggleLockSelected: s.toggleLockSelected,
+    })),
+  );
 
   const hasSelection = selectedIds.length > 0;
   const anyLocked = elements.some(

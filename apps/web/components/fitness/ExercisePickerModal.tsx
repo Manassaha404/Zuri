@@ -1,11 +1,11 @@
 // Searchable Exercise Picker Modal with muscle & equipment filters
 "use client";
 
-import { useState, useMemo } from "react";
+import { memo, useState, useMemo, useDeferredValue, useCallback } from "react";
 import { AlertTriangle, ChevronDown, Plus, Search, X } from "lucide-react";
 import { useFitness } from "@/hook/fitness";
 import { MUSCLE_GROUPS } from "@/lib/fitnessUtils";
-import type { EquipmentType, MuscleGroup } from "./types";
+import type { EquipmentType, Exercise, MuscleGroup } from "./types";
 
 interface ExercisePickerModalProps {
   open: boolean;
@@ -23,15 +23,70 @@ const EQUIPMENT_LIST: EquipmentType[] = [
   "Band",
 ];
 
+const INITIAL_VISIBLE_COUNT = 35;
+const LOAD_MORE_STEP = 35;
+
+interface ExercisePickerRowProps {
+  exercise: Exercise;
+  isAvoided: boolean;
+  onPick: (exerciseId: string) => void;
+}
+
+const ExercisePickerRow = memo(function ExercisePickerRow({
+  exercise,
+  isAvoided,
+  onPick,
+}: ExercisePickerRowProps) {
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(exercise.id)}
+      className="w-full flex items-center justify-between p-3 rounded-xl border border-[var(--h)] bg-[var(--bg)] hover:bg-[var(--s)] transition-colors text-left cursor-pointer"
+    >
+      <div className="flex flex-col gap-0.5">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium text-[var(--i)]">
+            {exercise.name}
+          </span>
+          {isAvoided && (
+            <span className="badge-pill bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 flex items-center gap-1">
+              <AlertTriangle size={10} />
+              Injury Caution
+            </span>
+          )}
+        </div>
+        <span className="text-xs text-[var(--m)]">
+          {exercise.muscleGroup} · {exercise.equipment} · Rest{" "}
+          {exercise.defaultRestSeconds}s
+        </span>
+      </div>
+      <span className="ib !w-7 !h-7 shrink-0">
+        <Plus size={14} />
+      </span>
+    </button>
+  );
+});
+
 export function ExercisePickerModal({
   open,
   onClose,
   onSelect,
 }: ExercisePickerModalProps) {
+  if (!open) return null;
+
+  return <ExercisePickerModalContent onClose={onClose} onSelect={onSelect} />;
+}
+
+function ExercisePickerModalContent({
+  onClose,
+  onSelect,
+}: Omit<ExercisePickerModalProps, "open">) {
   const { exercises, injuries } = useFitness();
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [muscle, setMuscle] = useState<MuscleGroup | "All">("All");
   const [equipment, setEquipment] = useState<EquipmentType | "All">("All");
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
 
   const avoidedIds = useMemo(() => {
     const ids = new Set<string>();
@@ -44,18 +99,45 @@ export function ExercisePickerModal({
   }, [injuries]);
 
   const filtered = useMemo(() => {
+    const q = deferredQuery.trim().toLowerCase();
     return exercises.filter((ex) => {
-      const matchQuery = ex.name.toLowerCase().includes(query.toLowerCase());
+      const matchQuery = !q || ex.name.toLowerCase().includes(q);
       const matchMuscle = muscle === "All" || ex.muscleGroup === muscle;
       const matchEquip = equipment === "All" || ex.equipment === equipment;
       return matchQuery && matchMuscle && matchEquip;
     });
-  }, [exercises, query, muscle, equipment]);
+  }, [exercises, deferredQuery, muscle, equipment]);
 
-  if (!open) return null;
+  const visibleExercises = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount],
+  );
+
+  const handlePick = useCallback(
+    (exerciseId: string) => {
+      onSelect(exerciseId);
+      onClose();
+    },
+    [onSelect, onClose],
+  );
+
+  const handleListScroll = useCallback(
+    (e: React.UIEvent<HTMLDivElement>) => {
+      const el = e.currentTarget;
+      if (
+        visibleCount < filtered.length &&
+        el.scrollHeight - el.scrollTop - el.clientHeight < 160
+      ) {
+        setVisibleCount((prev) =>
+          Math.min(filtered.length, prev + LOAD_MORE_STEP),
+        );
+      }
+    },
+    [visibleCount, filtered.length],
+  );
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
       <div className="w-full max-w-xl bg-[var(--bg)] border border-[var(--h)] rounded-2xl shadow-lg overflow-hidden flex flex-col max-h-[82vh]">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--h)] bg-[var(--surface-card)]">
           <h2 className="text-sm font-semibold text-[var(--i)]">
@@ -80,9 +162,13 @@ export function ExercisePickerModal({
             />
             <input
               type="text"
+              autoFocus
               placeholder="Search exercises..."
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setVisibleCount(INITIAL_VISIBLE_COUNT);
+              }}
               className="in in-prefix !h-9 text-sm"
             />
           </div>
@@ -91,9 +177,10 @@ export function ExercisePickerModal({
             <div className="relative">
               <select
                 value={muscle}
-                onChange={(e) =>
-                  setMuscle(e.target.value as MuscleGroup | "All")
-                }
+                onChange={(e) => {
+                  setMuscle(e.target.value as MuscleGroup | "All");
+                  setVisibleCount(INITIAL_VISIBLE_COUNT);
+                }}
                 className="w-full h-9 pl-3 pr-8 rounded-lg bg-[var(--s)] border border-[var(--h)] text-xs font-medium text-[var(--i)] appearance-none cursor-pointer"
               >
                 <option value="All" className="bg-[var(--bg)] text-[var(--i)]">
@@ -118,9 +205,10 @@ export function ExercisePickerModal({
             <div className="relative">
               <select
                 value={equipment}
-                onChange={(e) =>
-                  setEquipment(e.target.value as EquipmentType | "All")
-                }
+                onChange={(e) => {
+                  setEquipment(e.target.value as EquipmentType | "All");
+                  setVisibleCount(INITIAL_VISIBLE_COUNT);
+                }}
                 className="w-full h-9 pl-3 pr-8 rounded-lg bg-[var(--s)] border border-[var(--h)] text-xs font-medium text-[var(--i)] appearance-none cursor-pointer"
               >
                 <option value="All" className="bg-[var(--bg)] text-[var(--i)]">
@@ -145,47 +233,38 @@ export function ExercisePickerModal({
         </div>
 
         {/* Exercise List */}
-        <div className="p-3 overflow-y-auto styled-scrollbar flex flex-col gap-1.5">
+        <div
+          onScroll={handleListScroll}
+          className="p-3 overflow-y-auto styled-scrollbar flex flex-col gap-1.5"
+        >
           {filtered.length === 0 ? (
             <p className="text-xs text-[var(--m)] text-center py-6">
               No exercises match your filters.
             </p>
           ) : (
-            filtered.map((ex) => {
-              const isAvoided = avoidedIds.has(ex.id);
-              return (
-                <button
+            <>
+              {visibleExercises.map((ex) => (
+                <ExercisePickerRow
                   key={ex.id}
+                  exercise={ex}
+                  isAvoided={avoidedIds.has(ex.id)}
+                  onPick={handlePick}
+                />
+              ))}
+              {visibleCount < filtered.length && (
+                <button
                   type="button"
-                  onClick={() => {
-                    onSelect(ex.id);
-                    onClose();
-                  }}
-                  className="w-full flex items-center justify-between p-3 rounded-xl border border-[var(--h)] bg-[var(--bg)] hover:bg-[var(--s)] transition-colors text-left cursor-pointer"
+                  onClick={() =>
+                    setVisibleCount((prev) =>
+                      Math.min(filtered.length, prev + LOAD_MORE_STEP),
+                    )
+                  }
+                  className="mt-1 py-2 rounded-xl border border-[var(--h)] bg-[var(--s)] text-xs font-medium text-[var(--m)] hover:text-[var(--i)] transition-colors cursor-pointer"
                 >
-                  <div className="flex flex-col gap-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-[var(--i)]">
-                        {ex.name}
-                      </span>
-                      {isAvoided && (
-                        <span className="badge-pill bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 flex items-center gap-1">
-                          <AlertTriangle size={10} />
-                          Injury Caution
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-xs text-[var(--m)]">
-                      {ex.muscleGroup} · {ex.equipment} · Rest{" "}
-                      {ex.defaultRestSeconds}s
-                    </span>
-                  </div>
-                  <span className="ib !w-7 !h-7 shrink-0">
-                    <Plus size={14} />
-                  </span>
+                  Show more ({filtered.length - visibleCount} remaining)
                 </button>
-              );
-            })
+              )}
+            </>
           )}
         </div>
       </div>

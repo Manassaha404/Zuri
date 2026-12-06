@@ -305,9 +305,9 @@ export function TextBlock({
         ref={editableRef}
         contentEditable
         suppressContentEditableWarning
-        dangerouslySetInnerHTML={{ __html: richTextToHtml(richText) }}
         onFocus={handleFocus}
         onBlur={handleBlur}
+        onInput={syncRichTextImmediate}
         onKeyDown={handleKeyDown}
         data-placeholder={placeholder}
         style={style}

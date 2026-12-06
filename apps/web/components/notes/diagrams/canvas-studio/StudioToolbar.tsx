@@ -3,6 +3,7 @@
 // Comprehensive floating/top toolbar for visual diagram studio
 import { useState, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useShallow } from "zustand/react/shallow";
 import { useDiagramStudioStore } from "@/store/diagramStudioStore";
 import { CanvasTool, ElementType } from "./types";
 import {
@@ -58,7 +59,27 @@ export function StudioToolbar({
     newDiagram,
     docTitle,
     setDocTitle,
-  } = useDiagramStudioStore();
+  } = useDiagramStudioStore(
+    useShallow((s) => ({
+      activeTool: s.activeTool,
+      setActiveTool: s.setActiveTool,
+      selectedShapeType: s.selectedShapeType,
+      setSelectedShapeType: s.setSelectedShapeType,
+      undo: s.undo,
+      redo: s.redo,
+      undoStack: s.undoStack,
+      redoStack: s.redoStack,
+      zoom: s.zoom,
+      setZoom: s.setZoom,
+      zoomToFit: s.zoomToFit,
+      resetZoom: s.resetZoom,
+      showGrid: s.showGrid,
+      toggleGrid: s.toggleGrid,
+      newDiagram: s.newDiagram,
+      docTitle: s.docTitle,
+      setDocTitle: s.setDocTitle,
+    })),
+  );
 
   const [isShapeMenuOpen, setIsShapeMenuOpen] = useState(false);
   const [shapeMenuPos, setShapeMenuPos] = useState<{
