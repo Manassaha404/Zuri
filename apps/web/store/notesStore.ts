@@ -1320,9 +1320,12 @@ export const useNotesStore = create<NotesState>()(
         set({ isChapterModalOpen: true, editingChapter: chapter || null }),
       closeChapterModal: () =>
         set({ isChapterModalOpen: false, editingChapter: null }),
-      openDiagramModal: (diagramId) =>
-        set({ isDiagramModalOpen: true, activeDiagramId: diagramId || null }),
+      openDiagramModal: (diagramId) => {
+        if (typeof window !== "undefined" && window.innerWidth < 1024) return;
+        set({ isDiagramModalOpen: true, activeDiagramId: diagramId || null });
+      },
       openPageDiagram: (pageId) => {
+        if (typeof window !== "undefined" && window.innerWidth < 1024) return;
         const { diagrams } = get();
         let diag = diagrams.find((d) => d.pageId === pageId);
         if (!diag) {

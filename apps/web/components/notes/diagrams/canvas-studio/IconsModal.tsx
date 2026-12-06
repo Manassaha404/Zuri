@@ -1,11 +1,11 @@
 "use client";
 
 // Searchable icon library modal supporting 7,000+ Simple Icons and Lucide React icons
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useDiagramStudioStore } from "@/store/diagramStudioStore";
-import { ICON_CATALOG, IconItem } from "./icons";
-import { X, Search, Sparkles } from "lucide-react";
+import { loadIconCatalog, IconItem } from "./icons";
+import { X, Search, Sparkles, Loader2 } from "lucide-react";
 
 interface IconsModalProps {
   isOpen: boolean;
@@ -38,10 +38,34 @@ export function IconsModal({ isOpen, onClose }: IconsModalProps) {
   const [query, setQuery] = useState("");
   const [selectedCat, setSelectedCat] = useState("All");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [catalog, setCatalog] = useState<IconItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setIsLoading(true);
+    loadIconCatalog()
+      .then((items) => {
+        if (!cancelled) {
+          setCatalog(items);
+          setIsLoading(false);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load icon catalog:", err);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return ICON_CATALOG.filter((item) => {
+    return catalog.filter((item) => {
       // Category filter
       let matchesCat = true;
       if (selectedCat === "Tech & Brands") {
@@ -61,7 +85,7 @@ export function IconsModal({ isOpen, onClose }: IconsModalProps) {
         (item.slug && item.slug.toLowerCase().includes(q))
       );
     });
-  }, [query, selectedCat]);
+  }, [catalog, query, selectedCat]);
 
   if (!isOpen) return null;
 
@@ -69,7 +93,7 @@ export function IconsModal({ isOpen, onClose }: IconsModalProps) {
 
   const handleSelectIcon = (item: IconItem) => {
     // Select icon to allow drawing and dragging to size on canvas
-    setSelectedIconId(item.id);
+    setSelectedIconId(item.id, item.path ?? null);
     setActiveTool("icon");
     onClose();
   };
@@ -153,7 +177,12 @@ export function IconsModal({ isOpen, onClose }: IconsModalProps) {
 
         {/* Icons Grid */}
         <div className="flex-1 overflow-y-auto styled-scrollbar p-5 space-y-4">
-          {visibleItems.length === 0 ? (
+          {isLoading ? (
+            <div className="py-16 flex flex-col items-center justify-center gap-2 text-[var(--m)] text-xs">
+              <Loader2 className="h-5 w-5 animate-spin text-[var(--p)]" />
+              <span>Loading icon catalog...</span>
+            </div>
+          ) : visibleItems.length === 0 ? (
             <div className="py-16 text-center text-[var(--m)] text-xs">
               No icons found matching &quot;{query}&quot;.
             </div>

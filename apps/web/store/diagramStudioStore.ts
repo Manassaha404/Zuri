@@ -106,6 +106,7 @@ export interface StudioState {
   activeTool: CanvasTool;
   selectedShapeType: ElementType;
   selectedIconId: string | null;
+  selectedIconPath: string | null;
   selectedIds: string[];
   hoveredId: string | null;
   hoveredAnchor: {
@@ -167,7 +168,7 @@ export interface StudioState {
   toggleSnapToGrid: () => void;
   setActiveTool: (tool: CanvasTool) => void;
   setSelectedShapeType: (shapeType: ElementType) => void;
-  setSelectedIconId: (id: string | null) => void;
+  setSelectedIconId: (id: string | null, path?: string | null) => void;
 
   // Actions - Selection
   setSelectedIds: (ids: string[]) => void;
@@ -282,6 +283,7 @@ export const useDiagramStudioStore = create<StudioState>()(
       activeTool: "select",
       selectedShapeType: "process",
       selectedIconId: null,
+      selectedIconPath: null,
       selectedIds: [],
       hoveredId: null,
       hoveredAnchor: null,
@@ -382,7 +384,8 @@ export const useDiagramStudioStore = create<StudioState>()(
       setActiveTool: (tool) => set({ activeTool: tool, connectorDraft: null }),
       setSelectedShapeType: (shapeType) =>
         set({ selectedShapeType: shapeType }),
-      setSelectedIconId: (id) => set({ selectedIconId: id }),
+      setSelectedIconId: (id, path = null) =>
+        set({ selectedIconId: id, selectedIconPath: path }),
 
       // Selection
       setSelectedIds: (ids) => set({ selectedIds: ids }),

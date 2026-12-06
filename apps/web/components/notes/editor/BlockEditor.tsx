@@ -194,11 +194,11 @@ export function BlockEditor() {
           </div>
 
           <div className="flex items-center gap-3 ml-auto">
-            {/* Page Diagram Pill Button */}
+            {/* Page Diagram Pill Button (PC only) */}
             <button
               type="button"
               onClick={() => openPageDiagram(activePage.pageId)}
-              className="flex items-center gap-2 rounded-xl border border-[var(--h)] bg-[var(--s)]/60 px-3 py-1.5 text-xs font-semibold text-[var(--b)] hover:border-[var(--m)]/40 hover:bg-[var(--s)] hover:text-[var(--i)] transition-all cursor-pointer shadow-xs group"
+              className="hidden lg:flex items-center gap-2 rounded-xl border border-[var(--h)] bg-[var(--s)]/60 px-3 py-1.5 text-xs font-semibold text-[var(--b)] hover:border-[var(--m)]/40 hover:bg-[var(--s)] hover:text-[var(--i)] transition-all cursor-pointer shadow-xs group"
               title="Open diagram for this page"
             >
               <Layers className="h-3.5 w-3.5 text-[var(--accent)]" />
