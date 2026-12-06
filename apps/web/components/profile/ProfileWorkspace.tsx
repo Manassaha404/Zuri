@@ -286,6 +286,30 @@ export function ProfileWorkspace({
             </button>
           </div>
         </form>
+
+        {/* Legal links */}
+        <footer className="flex flex-wrap items-center justify-center gap-2 pt-2 text-xs text-[var(--m)]">
+          <Link
+            href="/terms"
+            className="hover:text-[var(--i)] transition-colors no-underline text-inherit"
+          >
+            Terms &amp; Conditions
+          </Link>
+          <span aria-hidden="true">&middot;</span>
+          <Link
+            href="/terms?tab=privacy"
+            className="hover:text-[var(--i)] transition-colors no-underline text-inherit"
+          >
+            Privacy Policy
+          </Link>
+          <span aria-hidden="true">&middot;</span>
+          <Link
+            href="/terms?tab=refund"
+            className="hover:text-[var(--i)] transition-colors no-underline text-inherit"
+          >
+            Refund Policy
+          </Link>
+        </footer>
       </div>
     </div>
   );

@@ -103,6 +103,7 @@ export function StudioCanvas({
     setQuickAdd,
     addElement,
     updateElement,
+    updateElements,
     updateSelectedElements,
     deleteSelected,
     duplicateSelected,
@@ -872,13 +873,21 @@ export function StudioCanvas({
         }
       }
 
-      // Update positions of all selected elements
+      // Batch update positions of all selected elements in a single store update
+      const batchUpdates: Array<{
+        id: string;
+        patch: { x: number; y: number };
+      }> = [];
       initialElementPositions.forEach((initialPos, id) => {
-        updateElement(id, {
-          x: Math.round(initialPos.x + deltaX),
-          y: Math.round(initialPos.y + deltaY),
+        batchUpdates.push({
+          id,
+          patch: {
+            x: Math.round(initialPos.x + deltaX),
+            y: Math.round(initialPos.y + deltaY),
+          },
         });
       });
+      updateElements(batchUpdates);
       return;
     }
 

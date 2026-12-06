@@ -18,13 +18,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isLoading || isFetching) return;
-    const publicRoutes = ["/signin", "/forgot-password"];
+    const publicRoutes = ["/signin", "/forgot-password", "/terms"];
     const isPublicRoute =
       publicRoutes.includes(pathname) ||
       pathname.startsWith("/signup") ||
       pathname.startsWith("/dashboard") ||
       pathname.startsWith("/reset-password/") ||
-      pathname.startsWith("/legal");
+      pathname.startsWith("/legal") ||
+      pathname.startsWith("/terms");
 
     if (isError || !data?.users?.userId) {
       setInitialized(true);

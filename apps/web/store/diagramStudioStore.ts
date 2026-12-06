@@ -194,6 +194,9 @@ export interface StudioState {
   // Actions - Elements CRUD
   addElement: (element: Partial<DiagramElement>) => DiagramElement;
   updateElement: (id: string, updates: Partial<DiagramElement>) => void;
+  updateElements: (
+    updates: Array<{ id: string; patch: Partial<DiagramElement> }>,
+  ) => void;
   updateSelectedElements: (updates: Partial<DiagramElement>) => void;
   deleteSelected: () => void;
   deleteElement: (id: string) => void;
@@ -463,6 +466,17 @@ export const useDiagramStudioStore = create<StudioState>()(
           elements: state.elements.map((el) =>
             el.id === id ? { ...el, ...updates } : el,
           ),
+        }));
+      },
+
+      updateElements: (updates) => {
+        if (updates.length === 0) return;
+        const patchMap = new Map(updates.map((u) => [u.id, u.patch]));
+        set((state) => ({
+          elements: state.elements.map((el) => {
+            const patch = patchMap.get(el.id);
+            return patch ? { ...el, ...patch } : el;
+          }),
         }));
       },
 
@@ -1234,42 +1248,13 @@ export const useDiagramStudioStore = create<StudioState>()(
     }),
     {
       name: "zuri_diagram_studio_store",
+      // Persist only lightweight UI preferences so pointer moves never trigger sync localStorage serialization
       partialize: (state) => ({
-        docId: state.docId,
-        docTitle: state.docTitle,
-        elements: state.elements.filter(
-          (el) =>
-            !(
-              el.type === "connector" &&
-              !el.to?.id &&
-              !el.to?.point &&
-              el.x === 0 &&
-              el.y === 0 &&
-              el.width === 0 &&
-              el.height === 0
-            ),
-        ),
-        versionHistory: state.versionHistory,
         showGrid: state.showGrid,
+        gridType: state.gridType,
         snapToGrid: state.snapToGrid,
         defaultStyles: state.defaultStyles,
       }),
-      onRehydrateStorage: () => (state) => {
-        if (state && state.elements) {
-          state.elements = state.elements.filter(
-            (el) =>
-              !(
-                el.type === "connector" &&
-                !el.to?.id &&
-                !el.to?.point &&
-                el.x === 0 &&
-                el.y === 0 &&
-                el.width === 0 &&
-                el.height === 0
-              ),
-          );
-        }
-      },
     },
   ),
 );

@@ -1,7 +1,7 @@
 "use client";
 
 // Small overview map in the bottom-right corner showing full diagram layout and draggable view frame
-import { useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { useDiagramStudioStore } from "@/store/diagramStudioStore";
 
 interface MiniMapProps {
@@ -9,8 +9,15 @@ interface MiniMapProps {
   viewportHeight: number;
 }
 
-export function MiniMap({ viewportWidth, viewportHeight }: MiniMapProps) {
-  const { elements, panX, panY, zoom, setPan } = useDiagramStudioStore();
+export const MiniMap = memo(function MiniMap({
+  viewportWidth,
+  viewportHeight,
+}: MiniMapProps) {
+  const elements = useDiagramStudioStore((s) => s.elements);
+  const panX = useDiagramStudioStore((s) => s.panX);
+  const panY = useDiagramStudioStore((s) => s.panY);
+  const zoom = useDiagramStudioStore((s) => s.zoom);
+  const setPan = useDiagramStudioStore((s) => s.setPan);
   const mapRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -111,4 +118,4 @@ export function MiniMap({ viewportWidth, viewportHeight }: MiniMapProps) {
       </div>
     </div>
   );
-}
+});
