@@ -25,6 +25,9 @@ function getBaseUrl(c: Context): string {
 oauthRoutes.get("/.well-known/oauth-protected-resource", (c) => {
   return c.json(oAuthServerService.getProtectedResourceMetadata(getBaseUrl(c)));
 });
+oauthRoutes.get("/.well-known/oauth-protected-resource/*", (c) => {
+  return c.json(oAuthServerService.getProtectedResourceMetadata(getBaseUrl(c)));
+});
 
 // RFC 8414 Authorization Server Metadata
 oauthRoutes.get("/.well-known/oauth-authorization-server", (c) => {

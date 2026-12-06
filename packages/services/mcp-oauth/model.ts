@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const registerClientDto = z.object({
-  client_name: z.string().trim().min(1).max(255),
+  client_name: z.string().trim().min(1).max(255).default("MCP Client"),
   redirect_uris: z.array(z.string().url()).min(1),
   is_public: z.boolean().default(true),
   grant_types: z

@@ -34,6 +34,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=https://zuri.manasx.online/trpc
             NEXT_PUBLIC_SOCKET_URL=https://zuri.manasx.online
+            NEXT_PUBLIC_MCP_URL=https://zuri.manasx.online
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/zuri-${{ matrix.service }}:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/zuri-${{ matrix.service }}:${{ github.sha }}
