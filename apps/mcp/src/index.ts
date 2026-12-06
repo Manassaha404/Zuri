@@ -9,6 +9,7 @@ async function main() {
       transportType: "httpStream",
       httpStream: {
         port,
+        host: "0.0.0.0",
         endpoint: "/mcp",
         sseEndpoint: "/sse",
       },
