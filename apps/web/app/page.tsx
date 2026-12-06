@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Menu } from "lucide-react";
+import dynamic from "next/dynamic";
+import { Loader2, Menu } from "lucide-react";
 import {
   ChatHeader,
   ChatInterface,
@@ -14,18 +15,6 @@ import {
   type SidebarFeatureId,
   type User,
 } from "@/components/chat";
-import { NotesWorkspace } from "@/components/notes/NotesWorkspace";
-import { HabitsWorkspace } from "@/components/habits/HabitsWorkspace";
-import { ExpensesWorkspace } from "@/components/expenses/ExpensesWorkspace";
-import { DeadlinesWorkspace } from "@/components/deadlines";
-import { MeetingsWorkspace } from "@/components/meetings";
-import { TasksWorkspace } from "@/components/tasks";
-import { ProjectsWorkspace } from "@/components/projects";
-import { FitnessWorkspace } from "@/components/fitness/FitnessWorkspace";
-import { ContactsWorkspace } from "@/components/contacts";
-import { FileDockWorkspace } from "@/components/file-dock";
-import { CreditsWorkspace } from "@/components/payment";
-import { ProfileWorkspace } from "@/components/profile";
 import { useUIStore, useInitUIStore } from "@/store/uiStore";
 import { useUserInfoStore } from "@/store/userInfoStore";
 import { useAgentStore } from "@/store/agentStore";
@@ -35,6 +24,73 @@ import {
   useUpdateConversationTitle,
   useDeleteConversation,
 } from "@/hook/agent";
+
+function WorkspaceLoader() {
+  return (
+    <div className="flex-1 flex items-center justify-center h-full min-h-[240px] w-full bg-[var(--bg)]">
+      <Loader2 className="h-6 w-6 animate-spin text-[var(--m)]" />
+    </div>
+  );
+}
+
+const NotesWorkspace = dynamic(
+  () =>
+    import("@/components/notes/NotesWorkspace").then((m) => m.NotesWorkspace),
+  { ssr: false, loading: WorkspaceLoader },
+);
+const HabitsWorkspace = dynamic(
+  () =>
+    import("@/components/habits/HabitsWorkspace").then(
+      (m) => m.HabitsWorkspace,
+    ),
+  { ssr: false, loading: WorkspaceLoader },
+);
+const ExpensesWorkspace = dynamic(
+  () =>
+    import("@/components/expenses/ExpensesWorkspace").then(
+      (m) => m.ExpensesWorkspace,
+    ),
+  { ssr: false, loading: WorkspaceLoader },
+);
+const DeadlinesWorkspace = dynamic(
+  () => import("@/components/deadlines").then((m) => m.DeadlinesWorkspace),
+  { ssr: false, loading: WorkspaceLoader },
+);
+const MeetingsWorkspace = dynamic(
+  () => import("@/components/meetings").then((m) => m.MeetingsWorkspace),
+  { ssr: false, loading: WorkspaceLoader },
+);
+const TasksWorkspace = dynamic(
+  () => import("@/components/tasks").then((m) => m.TasksWorkspace),
+  { ssr: false, loading: WorkspaceLoader },
+);
+const ProjectsWorkspace = dynamic(
+  () => import("@/components/projects").then((m) => m.ProjectsWorkspace),
+  { ssr: false, loading: WorkspaceLoader },
+);
+const FitnessWorkspace = dynamic(
+  () =>
+    import("@/components/fitness/FitnessWorkspace").then(
+      (m) => m.FitnessWorkspace,
+    ),
+  { ssr: false, loading: WorkspaceLoader },
+);
+const ContactsWorkspace = dynamic(
+  () => import("@/components/contacts").then((m) => m.ContactsWorkspace),
+  { ssr: false, loading: WorkspaceLoader },
+);
+const FileDockWorkspace = dynamic(
+  () => import("@/components/file-dock").then((m) => m.FileDockWorkspace),
+  { ssr: false, loading: WorkspaceLoader },
+);
+const CreditsWorkspace = dynamic(
+  () => import("@/components/payment").then((m) => m.CreditsWorkspace),
+  { ssr: false, loading: WorkspaceLoader },
+);
+const ProfileWorkspace = dynamic(
+  () => import("@/components/profile").then((m) => m.ProfileWorkspace),
+  { ssr: false, loading: WorkspaceLoader },
+);
 
 export default function DashboardPage() {
   useInitUIStore();
