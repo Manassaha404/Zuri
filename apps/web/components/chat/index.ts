@@ -9,6 +9,7 @@ export { Sidebar, type SidebarFeatureId } from "./Sidebar";
 export { DeleteConversationModal } from "./DeleteConversationModal";
 export { MemoryModal } from "./MemoryModal";
 export { ConnectorsModal } from "./ConnectorsModal";
+export { HelpModal } from "./help/HelpModal";
 export { MessageAttachments } from "./MessageAttachments";
 export { ComposerAttachmentDock } from "./ComposerAttachmentDock";
 export { MarkdownContent } from "./MarkdownContent";

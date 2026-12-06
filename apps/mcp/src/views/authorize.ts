@@ -1,5 +1,3 @@
-import { env } from "../env";
-
 export interface AuthorizeViewProps {
   clientName: string;
   clientId: string;
@@ -22,7 +20,7 @@ export function renderAuthorizeHtml(props: AuthorizeViewProps): string {
     state = "",
     scope = "mcp:tools mcp:resources mcp:prompts",
     error,
-    logoUrl = `${env.CLIENT_URL}/logo.jpeg`,
+    logoUrl = "/logo.jpeg",
   } = props;
 
   const googleAuthHref =
@@ -49,6 +47,7 @@ export function renderAuthorizeHtml(props: AuthorizeViewProps): string {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign in · Zuri</title>
+  <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
