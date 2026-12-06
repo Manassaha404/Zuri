@@ -107,7 +107,6 @@ const RagJudgeSchema = z.object({
   ragQuery: z
     .string()
     .nullable()
-    .optional()
     .describe(
       "If isRagRequired is true, a clean search phrase (3-10 words) representing ONLY the substantive content or topic to look up in the documents/video, stripping away all tool actions (e.g. 'save to drive', 'make a file', 'send an email') and formatting instructions. Null if isRagRequired is false.",
     ),
@@ -136,7 +135,6 @@ const PreFlightSchema = z.object({
   ragQuery: z
     .string()
     .nullable()
-    .optional()
     .describe(
       "If isRagRequired is true, a clean search phrase (3-10 words) representing ONLY the substantive content or topic to look up in the documents/video, stripping away all external tool actions (e.g. 'save to drive', 'make a file', 'send an email') and formatting instructions. Null if isRagRequired is false.",
     ),
