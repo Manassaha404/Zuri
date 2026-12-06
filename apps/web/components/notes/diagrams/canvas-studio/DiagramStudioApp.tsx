@@ -24,7 +24,7 @@ export function DiagramStudioApp({
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
-  const { selectedIds } = useDiagramStudioStore();
+  const hasSelection = useDiagramStudioStore((s) => s.selectedIds.length > 0);
 
   // Modals state
   const [isIconsOpen, setIsIconsOpen] = useState(false);
@@ -104,7 +104,7 @@ export function DiagramStudioApp({
         </div>
 
         {/* Right Dock Properties & Styling Panel (shown when elements selected) */}
-        {selectedIds.length > 0 && (
+        {hasSelection && (
           <div className="absolute inset-x-2 bottom-2 top-auto sm:inset-x-auto sm:top-16 sm:right-4 sm:bottom-4 z-40 flex pointer-events-none">
             <PropertiesPanel />
           </div>

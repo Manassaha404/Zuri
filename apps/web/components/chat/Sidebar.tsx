@@ -23,6 +23,7 @@ import {
   PinOff,
   Plug,
   Plus,
+  Scale,
   Settings,
   Sparkles,
   Sun,
@@ -45,6 +46,7 @@ import { DeleteConversationModal } from "./DeleteConversationModal";
 import { MemoryModal } from "./MemoryModal";
 import { ConnectorsModal } from "./ConnectorsModal";
 import { HelpModal } from "./help/HelpModal";
+import { TermsModal } from "./TermsModal";
 import { useCredits } from "@/hook/payment";
 import { ZuriLogo } from "@/components/ui/avatar-logo/ZuriLogo";
 
@@ -231,6 +233,10 @@ export function Sidebar({
   const [connectorsModalOpen, setConnectorsModalOpen] = useState(false);
   const [memoryModalOpen, setMemoryModalOpen] = useState(false);
   const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const [termsModalOpen, setTermsModalOpen] = useState(false);
+  const [termsInitialTab, setTermsInitialTab] = useState<
+    "terms" | "privacy" | "refund"
+  >("terms");
   const { balance: creditBalance } = useCredits(true);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [tempMemory, setTempMemory] = useState(memory);
@@ -385,6 +391,13 @@ export function Sidebar({
       <HelpModal
         isOpen={helpModalOpen}
         onClose={() => setHelpModalOpen(false)}
+      />
+
+      {/* Terms, Privacy & Razorpay Billing Policy Dialog */}
+      <TermsModal
+        isOpen={termsModalOpen}
+        onClose={() => setTermsModalOpen(false)}
+        initialTab={termsInitialTab}
       />
 
       {/* Delete Conversation Confirmation Dialog */}
@@ -940,6 +953,18 @@ export function Sidebar({
                     type="button"
                     onClick={() => {
                       setUserDropdownOpen(false);
+                      setTermsInitialTab("terms");
+                      setTermsModalOpen(true);
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[var(--i)] hover:bg-[var(--s)] transition-colors text-left"
+                  >
+                    <Scale size={15} className="text-[var(--m)]" />
+                    <span>Terms &amp; Policies</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserDropdownOpen(false);
                       onSelectFeature?.("credits");
                       closeMobile();
                     }}
@@ -999,6 +1024,33 @@ export function Sidebar({
                   className="w-8 h-8 border-0 bg-transparent text-[var(--m)] hover:text-[var(--i)]"
                   size={17}
                 />
+              </div>
+
+              {/* Legal & verification links */}
+              <div className="flex items-center justify-center gap-2 mt-2 pt-2 border-t border-[var(--h)]/60 text-[10.5px] text-[var(--m)]">
+                <Link
+                  href="/terms"
+                  onClick={closeMobile}
+                  className="hover:text-[var(--i)] transition-colors no-underline text-inherit"
+                >
+                  Terms
+                </Link>
+                <span aria-hidden="true">&middot;</span>
+                <Link
+                  href="/terms?tab=privacy"
+                  onClick={closeMobile}
+                  className="hover:text-[var(--i)] transition-colors no-underline text-inherit"
+                >
+                  Privacy
+                </Link>
+                <span aria-hidden="true">&middot;</span>
+                <Link
+                  href="/terms?tab=refund"
+                  onClick={closeMobile}
+                  className="hover:text-[var(--i)] transition-colors no-underline text-inherit"
+                >
+                  Refunds
+                </Link>
               </div>
             </div>
           </>

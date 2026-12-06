@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useUIStore, useInitUIStore } from "@/store/uiStore";
 
@@ -9,9 +10,13 @@ interface AuthLayoutProps {
   backHref?: string;
   backLabel?: string;
   theme?: "light" | "dark";
+  showLegalLinks?: boolean;
 }
 
-export function AuthLayout({ children }: AuthLayoutProps) {
+export function AuthLayout({
+  children,
+  showLegalLinks = true,
+}: AuthLayoutProps) {
   useInitUIStore();
   const { darkMode, toggleTheme } = useUIStore();
 
@@ -35,6 +40,32 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       <div className="w-full flex justify-center items-center relative z-10 pt-4">
         {children}
       </div>
+
+      {/* Legal links */}
+      {showLegalLinks && (
+        <footer className="relative z-10 mt-6 flex flex-wrap items-center justify-center gap-2 text-xs text-[var(--m)]">
+          <Link
+            href="/terms"
+            className="hover:text-[var(--i)] transition-colors no-underline text-inherit"
+          >
+            Terms &amp; Conditions
+          </Link>
+          <span aria-hidden="true">&middot;</span>
+          <Link
+            href="/terms?tab=privacy"
+            className="hover:text-[var(--i)] transition-colors no-underline text-inherit"
+          >
+            Privacy Policy
+          </Link>
+          <span aria-hidden="true">&middot;</span>
+          <Link
+            href="/terms?tab=refund"
+            className="hover:text-[var(--i)] transition-colors no-underline text-inherit"
+          >
+            Refund Policy
+          </Link>
+        </footer>
+      )}
     </main>
   );
 }
