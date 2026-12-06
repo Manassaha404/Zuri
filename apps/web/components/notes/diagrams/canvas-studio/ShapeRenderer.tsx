@@ -1,6 +1,7 @@
 "use client";
 
 // High-fidelity SVG shape renderers for all flowchart and general shapes
+import { memo, useMemo } from "react";
 import { DiagramElement } from "./types";
 import { getIconItem } from "./icons";
 import { wrapText, getElementTextPadding } from "./geometry";
@@ -11,7 +12,7 @@ interface ShapeRendererProps {
   isEditing?: boolean;
 }
 
-export function ShapeRenderer({
+export const ShapeRenderer = memo(function ShapeRenderer({
   element,
   isSelected,
   isEditing,
@@ -419,25 +420,36 @@ export function ShapeRenderer({
     }
   };
 
-  // Text inside shape with auto-enter wrap and safe stroke padding
-  const renderText = () => {
+  const { px, py } = getElementTextPadding(element);
+  const maxTextWidth = Math.max(20, width - px * 2);
+  const fontSize = element.fontSize || 13;
+  const fontFamily = element.fontFamily || "Inter, sans-serif";
+
+  const wrappedLines = useMemo(() => {
     if (
       isEditing ||
       !element.text ||
       element.type === "container" ||
       element.type === "frame"
-    )
-      return null;
+    ) {
+      return [];
+    }
+    return wrapText(element.text, maxTextWidth, fontSize, fontFamily);
+  }, [
+    isEditing,
+    element.text,
+    element.type,
+    maxTextWidth,
+    fontSize,
+    fontFamily,
+  ]);
 
-    const { px, py } = getElementTextPadding(element);
-    const maxTextWidth = Math.max(20, width - px * 2);
-    const fontSize = element.fontSize || 13;
-    const fontFamily = element.fontFamily || "Inter, sans-serif";
+  // Text inside shape with auto-enter wrap and safe stroke padding
+  const renderText = () => {
+    if (wrappedLines.length === 0) return null;
+
     const lineHeight = fontSize * 1.35;
-
-    // Auto-enter / word wrap text to prevent overflowing in x direction
-    const lines = wrapText(element.text, maxTextWidth, fontSize, fontFamily);
-    const totalTextH = lines.length * lineHeight;
+    const totalTextH = wrappedLines.length * lineHeight;
 
     let startY = (height - totalTextH) / 2 + fontSize * 0.9;
     if (element.verticalAlign === "top") startY = py + fontSize * 0.9;
@@ -470,7 +482,7 @@ export function ShapeRenderer({
         fontFamily={fontFamily}
         textAnchor={textAnchor}
       >
-        {lines.map((line, idx) => (
+        {wrappedLines.map((line, idx) => (
           <tspan key={idx} x={startX} y={startY + idx * lineHeight}>
             {line}
           </tspan>
@@ -488,4 +500,4 @@ export function ShapeRenderer({
       {renderText()}
     </g>
   );
-}
+});

@@ -1,6 +1,7 @@
 "use client";
 
 // Properties and styling dock for shapes, text, connectors, alignment & layers
+import { useShallow } from "zustand/react/shallow";
 import { useDiagramStudioStore } from "@/store/diagramStudioStore";
 import { wrapText, getElementTextPadding } from "./geometry";
 import {
@@ -60,7 +61,25 @@ export function PropertiesPanel() {
     groupSelected,
     ungroupSelected,
     toggleLockSelected,
-  } = useDiagramStudioStore();
+  } = useDiagramStudioStore(
+    useShallow((s) => ({
+      elements: s.elements,
+      selectedIds: s.selectedIds,
+      updateSelectedElements: s.updateSelectedElements,
+      deleteSelected: s.deleteSelected,
+      duplicateSelected: s.duplicateSelected,
+      alignSelected: s.alignSelected,
+      distributeSelected: s.distributeSelected,
+      matchSizeSelected: s.matchSizeSelected,
+      bringToFront: s.bringToFront,
+      sendToBack: s.sendToBack,
+      bringForward: s.bringForward,
+      sendBackward: s.sendBackward,
+      groupSelected: s.groupSelected,
+      ungroupSelected: s.ungroupSelected,
+      toggleLockSelected: s.toggleLockSelected,
+    })),
+  );
 
   const selectedElements = elements.filter((el) => selectedIds.includes(el.id));
   if (selectedElements.length === 0) return null;

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { trpc } from "@/trpc/client";
 import { useUserInfoStore } from "@/store/userInfoStore";
+import { AppLoadingState } from "@/components/ui/AppLoadingState";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -74,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   ]);
 
   if (!isInitialized && (isLoading || isFetching)) {
-    return <></>;
+    return <AppLoadingState />;
   }
   return <>{children}</>;
 }

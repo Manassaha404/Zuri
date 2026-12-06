@@ -36,6 +36,7 @@ export function BlockEditor() {
   const [isEditingSummary, setIsEditingSummary] = useState(false);
   const [summaryValue, setSummaryValue] = useState("");
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const isEditingTitleRef = useRef(false);
   const summaryTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const activePage = pages.find((p) => p.pageId === activePageId);
@@ -51,9 +52,9 @@ export function BlockEditor() {
     blocks.filter((b) => b.pageId === activePageId && !b.parentBlockId),
   );
 
-  // Sync title DOM when active page changes
+  // Sync title DOM when active page changes and user is not editing
   useEffect(() => {
-    if (titleRef.current && activePage) {
+    if (!isEditingTitleRef.current && titleRef.current && activePage) {
       if (titleRef.current.textContent !== (activePage.title || "")) {
         titleRef.current.textContent = activePage.title || "";
       }
@@ -139,7 +140,17 @@ export function BlockEditor() {
             ref={titleRef}
             contentEditable
             suppressContentEditableWarning
+            onFocus={() => {
+              isEditingTitleRef.current = true;
+            }}
+            onInput={(e) => {
+              updatePageTitle(
+                activePage.pageId,
+                e.currentTarget.textContent || "",
+              );
+            }}
             onBlur={(e) => {
+              isEditingTitleRef.current = false;
               const text = e.currentTarget.textContent?.trim() || "Untitled";
               updatePageTitle(activePage.pageId, text);
             }}
@@ -156,9 +167,7 @@ export function BlockEditor() {
             }}
             data-placeholder="Untitled"
             className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-[var(--i)] cursor-text leading-[1.15] min-h-[1.2em] outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-[var(--m)]/30 empty:before:pointer-events-none mb-3 break-words"
-          >
-            {activePage.title}
-          </h1>
+          />
         </div>
 
         {/* Page meta — subdued breadcrumb and diagram trigger */}

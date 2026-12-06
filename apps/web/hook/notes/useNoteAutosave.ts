@@ -52,6 +52,8 @@ export function useNoteAutosave(options: UseNoteAutosaveOptions = {}) {
   // Track pages and diagrams that have already been initialized into client memory
   const loadedPagesRef = useRef<Set<string>>(new Set());
   const loadedDiagramsRef = useRef<Set<string>>(new Set());
+  const editRevisionRef = useRef(0);
+  const inFlightRevisionRef = useRef(0);
 
   // Query blocks for current active page
   const blocksQuery = trpc.notes.getBlocks.useQuery(
@@ -63,38 +65,25 @@ export function useNoteAutosave(options: UseNoteAutosaveOptions = {}) {
     },
   );
 
-  // Sync server blocks to store
+  // Sync server blocks to store ONLY on initial page load (never overwrite unsaved local blocks)
   useEffect(() => {
-    if (activePageId && blocksQuery.data) {
+    if (
+      activePageId &&
+      blocksQuery.data &&
+      !loadedPagesRef.current.has(activePageId)
+    ) {
+      loadedPagesRef.current.add(activePageId);
       const serverBlocks = blocksQuery.data as unknown as Block[];
-      const currentBlocks = useNotesStore.getState().blocks;
-      const pageBlocks = currentBlocks.filter((b) => b.pageId === activePageId);
+      const currentState = useNotesStore.getState();
+      const pageBlocks = currentState.blocks.filter(
+        (b) => b.pageId === activePageId,
+      );
 
-      const isPlaceholderOnly =
-        pageBlocks.length === 0 ||
-        (pageBlocks.length === 1 &&
-          (!pageBlocks[0]?.plainText?.trim() ||
-            (pageBlocks[0]?.content &&
-              "richText" in pageBlocks[0].content &&
-              Array.isArray(pageBlocks[0].content.richText) &&
-              pageBlocks[0].content.richText.every((r) => !r.text?.trim()))));
-
-      const isInitialPageLoad = !loadedPagesRef.current.has(activePageId);
-
-      if (
-        isInitialPageLoad ||
-        isPlaceholderOnly ||
-        (!hasUnsavedChanges &&
-          serverBlocks.length > 0 &&
-          pageBlocks.length === 0)
-      ) {
-        loadedPagesRef.current.add(activePageId);
-        if (!hasUnsavedChanges || isPlaceholderOnly) {
-          setPageBlocks(activePageId, serverBlocks);
-        }
+      if (!currentState.hasUnsavedChanges || pageBlocks.length === 0) {
+        setPageBlocks(activePageId, serverBlocks);
       }
     }
-  }, [activePageId, blocksQuery.data, hasUnsavedChanges, setPageBlocks]);
+  }, [activePageId, blocksQuery.data, setPageBlocks]);
 
   // Query diagram for current active page
   const diagramQuery = trpc.notes.getDiagram.useQuery(
@@ -127,8 +116,10 @@ export function useNoteAutosave(options: UseNoteAutosaveOptions = {}) {
   // Autosave Mutation: NEVER reload or overwrite client-side blocks/state on autosave
   const autosaveMutation = trpc.notes.autosavePage.useMutation({
     onSuccess: () => {
-      setSaveStatus("saved", new Date().toLocaleTimeString());
-      setHasUnsavedChanges(false);
+      if (editRevisionRef.current === inFlightRevisionRef.current) {
+        setSaveStatus("saved", new Date().toLocaleTimeString());
+        setHasUnsavedChanges(false);
+      }
     },
     onError: () => {
       setSaveStatus("error");
@@ -144,47 +135,51 @@ export function useNoteAutosave(options: UseNoteAutosaveOptions = {}) {
     },
   });
 
-  // Flush pending changes immediately
-  const flushAutosave = useCallback(async () => {
-    clearTimers();
+  // Flush pending changes immediately (reads fresh state from store)
+  const flushAutosave = useCallback(
+    async (targetPageId?: string) => {
+      clearTimers();
 
-    if (!activePageId || !activePage || activePage.isArchived) return;
+      const state = useNotesStore.getState();
+      const pageIdToSave = targetPageId ?? state.activePageId;
+      if (!pageIdToSave || !loadedPagesRef.current.has(pageIdToSave)) return;
 
-    const pageBlocks = blocks.filter((b) => b.pageId === activePageId);
+      const pageToSave = state.pages.find((p) => p.pageId === pageIdToSave);
+      if (!pageToSave || pageToSave.isArchived) return;
 
-    setSaveStatus("saving");
-    try {
-      await autosaveMutation.mutateAsync({
-        pageId: activePageId,
-        title: activePage.title,
-        summary: activePage.summary || "",
-        blocks: pageBlocks.map((b) => ({
-          blockId: b.blockId,
-          parentBlockId: b.parentBlockId ?? null,
-          type: b.type,
-          content: b.content,
-          position: b.position,
-          plainText: b.plainText,
-        })),
-      });
-    } catch {
-      setSaveStatus("error");
-    }
-  }, [
-    clearTimers,
-    activePageId,
-    activePage,
-    blocks,
-    autosaveMutation,
-    setSaveStatus,
-  ]);
+      const pageBlocks = state.blocks.filter((b) => b.pageId === pageIdToSave);
+
+      const saveRevision = editRevisionRef.current;
+      inFlightRevisionRef.current = saveRevision;
+      setSaveStatus("saving");
+      try {
+        await autosaveMutation.mutateAsync({
+          pageId: pageIdToSave,
+          title: pageToSave.title,
+          summary: pageToSave.summary || "",
+          blocks: pageBlocks.map((b) => ({
+            blockId: b.blockId,
+            parentBlockId: b.parentBlockId ?? null,
+            type: b.type,
+            content: b.content,
+            position: b.position,
+            plainText: b.plainText,
+          })),
+        });
+      } catch {
+        setSaveStatus("error");
+      }
+    },
+    [clearTimers, autosaveMutation, setSaveStatus],
+  );
 
   // Hybrid Autosave Effect: Idle Debounce + Max-Wait Throttle
   useEffect(() => {
     // If active page changed, flush previous page if it had unsaved changes
-    if (prevPageIdRef.current && prevPageIdRef.current !== activePageId) {
-      if (hasUnsavedChanges) {
-        flushAutosave();
+    const prevPageId = prevPageIdRef.current;
+    if (prevPageId && prevPageId !== activePageId) {
+      if (hasUnsavedChanges && loadedPagesRef.current.has(prevPageId)) {
+        flushAutosave(prevPageId);
       } else {
         clearTimers();
       }
@@ -192,6 +187,9 @@ export function useNoteAutosave(options: UseNoteAutosaveOptions = {}) {
     prevPageIdRef.current = activePageId;
 
     if (!hasUnsavedChanges || !activePageId || activePage?.isArchived) return;
+    if (!loadedPagesRef.current.has(activePageId)) return;
+
+    editRevisionRef.current += 1;
 
     // 1. Max-Wait Throttle: forces save during continuous, non-stop typing
     if (firstUnsavedAtRef.current === null) {
@@ -219,6 +217,10 @@ export function useNoteAutosave(options: UseNoteAutosaveOptions = {}) {
   }, [
     hasUnsavedChanges,
     activePageId,
+    activePage?.isArchived,
+    activePage?.title,
+    activePage?.summary,
+    blocks,
     idleDebounceMs,
     maxWaitThrottleMs,
     flushAutosave,

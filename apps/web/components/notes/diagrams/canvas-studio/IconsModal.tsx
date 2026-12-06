@@ -2,6 +2,7 @@
 
 // Searchable icon library modal supporting 7,000+ Simple Icons and Lucide React icons
 import React, { useState, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useDiagramStudioStore } from "@/store/diagramStudioStore";
 import { ICON_CATALOG, IconItem } from "./icons";
 import { X, Search, Sparkles } from "lucide-react";
@@ -28,7 +29,12 @@ const CATEGORIES = [
 const PAGE_SIZE = 120;
 
 export function IconsModal({ isOpen, onClose }: IconsModalProps) {
-  const { setSelectedIconId, setActiveTool } = useDiagramStudioStore();
+  const { setSelectedIconId, setActiveTool } = useDiagramStudioStore(
+    useShallow((s) => ({
+      setSelectedIconId: s.setSelectedIconId,
+      setActiveTool: s.setActiveTool,
+    })),
+  );
   const [query, setQuery] = useState("");
   const [selectedCat, setSelectedCat] = useState("All");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);

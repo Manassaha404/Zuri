@@ -961,7 +961,7 @@ export function WorkoutLoggerView() {
       <ExercisePickerModal
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        onSelect={(exId) => addExerciseToWorkout(exId)}
+        onSelect={addExerciseToWorkout}
       />
 
       <TemplateBuilderModal

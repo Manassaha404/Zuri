@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { trpc } from "@/trpc/client";
 import { useUserInfoStore } from "@/store/userInfoStore";
 import { useFitnessStore } from "@/store/fitnessStore";
@@ -56,7 +57,21 @@ export function useFitness() {
     toggleShowRpeTempo,
     setActiveWorkout,
     startRestTimer,
-  } = useFitnessStore();
+  } = useFitnessStore(
+    useShallow((s) => ({
+      activeTab: s.activeTab,
+      unit: s.unit,
+      isDeloadWeek: s.isDeloadWeek,
+      showRpeTempo: s.showRpeTempo,
+      activeWorkout: s.activeWorkout,
+      setActiveTab: s.setActiveTab,
+      setUnit: s.setUnit,
+      toggleDeloadWeek: s.toggleDeloadWeek,
+      toggleShowRpeTempo: s.toggleShowRpeTempo,
+      setActiveWorkout: s.setActiveWorkout,
+      startRestTimer: s.startRestTimer,
+    })),
+  );
 
   const utils = trpc.useUtils();
 

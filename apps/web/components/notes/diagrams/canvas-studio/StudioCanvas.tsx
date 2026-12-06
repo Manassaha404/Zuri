@@ -1,7 +1,15 @@
 "use client";
 
 // The core infinite visual diagram canvas supporting fluid panning, zooming, connectors, smart guides, shapes, and freehand
-import React, { useRef, useState, useEffect, useCallback } from "react";
+import React, {
+  memo,
+  useRef,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+} from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useDiagramStudioStore } from "@/store/diagramStudioStore";
 import { ShapeRenderer } from "./ShapeRenderer";
 import {
@@ -64,6 +72,214 @@ const getResizeCursor = (handle: ResizeHandle | null): string => {
   return "default";
 };
 
+interface MemoizedShapeItemProps {
+  element: DiagramElement;
+  isSelected: boolean;
+  isEditing: boolean;
+  isResizing: boolean;
+  onPointerDown: (e: React.PointerEvent, el: DiagramElement) => void;
+  onDoubleClick?: (e: React.MouseEvent, el: DiagramElement) => void;
+  onHoverEnter: (id: string) => void;
+  onHoverLeave: () => void;
+}
+
+const MemoizedShapeItem = memo(function MemoizedShapeItem({
+  element,
+  isSelected,
+  isEditing,
+  isResizing,
+  onPointerDown,
+  onDoubleClick,
+  onHoverEnter,
+  onHoverLeave,
+}: MemoizedShapeItemProps) {
+  return (
+    <g
+      transform={`translate(${element.x}, ${element.y})`}
+      className={isResizing ? "" : "cursor-pointer"}
+      onPointerDown={(e) => onPointerDown(e, element)}
+      onDoubleClick={
+        onDoubleClick ? (e) => onDoubleClick(e, element) : undefined
+      }
+      onMouseEnter={() => onHoverEnter(element.id)}
+      onMouseLeave={onHoverLeave}
+    >
+      <ShapeRenderer
+        element={element}
+        isSelected={isSelected}
+        isEditing={isEditing}
+      />
+    </g>
+  );
+});
+
+interface MemoizedFreehandItemProps {
+  element: DiagramElement;
+  isSelected: boolean;
+  onSelect: (id: string, shiftKey: boolean) => void;
+}
+
+const MemoizedFreehandItem = memo(function MemoizedFreehandItem({
+  element,
+  isSelected,
+  onSelect,
+}: MemoizedFreehandItemProps) {
+  const pathData = useMemo(() => {
+    if (!element.points || element.points.length < 2) return "";
+    let d = `M ${element.points[0]!.x} ${element.points[0]!.y}`;
+    for (let i = 1; i < element.points.length; i++) {
+      d += ` L ${element.points[i]!.x} ${element.points[i]!.y}`;
+    }
+    return d;
+  }, [element.points]);
+
+  if (!pathData) return null;
+
+  return (
+    <path
+      d={pathData}
+      stroke={isSelected ? "var(--accent)" : element.stroke || "var(--i)"}
+      strokeWidth={element.strokeWidth || 3}
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="cursor-pointer"
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(element.id, e.shiftKey);
+      }}
+    />
+  );
+});
+
+interface MemoizedConnectorItemProps {
+  conn: DiagramElement;
+  fromEl: DiagramElement | undefined;
+  toEl: DiagramElement | undefined;
+  isSelected: boolean;
+  isEditing: boolean;
+  onSelect: (id: string, shiftKey: boolean) => void;
+  onDoubleClick: (e: React.MouseEvent, el: DiagramElement) => void;
+}
+
+const MemoizedConnectorItem = memo(function MemoizedConnectorItem({
+  conn,
+  fromEl,
+  toEl,
+  isSelected,
+  isEditing,
+  onSelect,
+  onDoubleClick,
+}: MemoizedConnectorItemProps) {
+  let effectiveFromSide = conn.from?.side || "right";
+  let effectiveToSide = conn.to?.side || "left";
+
+  if (fromEl && toEl && conn.from?.auto !== false && conn.to?.auto !== false) {
+    const optimal = getOptimalAnchorSides(fromEl, toEl);
+    effectiveFromSide = optimal.fromSide;
+    effectiveToSide = optimal.toSide;
+  }
+
+  let startPt: Point = conn.from?.point || { x: conn.x, y: conn.y };
+  let endPt: Point = conn.to?.point || {
+    x: conn.x + conn.width,
+    y: conn.y + conn.height,
+  };
+
+  if (fromEl) {
+    startPt = getElementAnchor(fromEl, effectiveFromSide);
+  }
+  if (toEl) {
+    endPt = getElementAnchor(toEl, effectiveToSide);
+  }
+
+  if (
+    !fromEl &&
+    !toEl &&
+    startPt.x === 0 &&
+    startPt.y === 0 &&
+    endPt.x === 0 &&
+    endPt.y === 0
+  ) {
+    return null;
+  }
+
+  const pathData = generateConnectorPath(
+    startPt,
+    endPt,
+    conn.routing || "curved",
+    effectiveFromSide,
+    effectiveToSide,
+    conn.elbowOffset,
+  );
+
+  const strokeColor = isSelected ? "var(--accent)" : conn.stroke || "var(--i)";
+  const strokeDash =
+    conn.strokeStyle === "dashed"
+      ? "8 6"
+      : conn.strokeStyle === "dotted"
+        ? "3 3"
+        : undefined;
+
+  const midX = (startPt.x + endPt.x) / 2;
+  const midY = (startPt.y + endPt.y) / 2;
+
+  return (
+    <g
+      className="cursor-pointer"
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(conn.id, e.shiftKey);
+      }}
+      onDoubleClick={(e) => onDoubleClick(e, conn)}
+    >
+      <path d={pathData} stroke="transparent" strokeWidth={16} fill="none" />
+      <path
+        d={pathData}
+        stroke={strokeColor}
+        strokeWidth={
+          isSelected ? (conn.strokeWidth || 2) + 1 : conn.strokeWidth || 2
+        }
+        strokeDasharray={strokeDash}
+        fill="none"
+        markerEnd={
+          conn.endArrow && conn.endArrow !== "none"
+            ? "url(#marker-arrow)"
+            : undefined
+        }
+        markerStart={
+          conn.startArrow === "arrow" ? "url(#marker-arrow-start)" : undefined
+        }
+      />
+
+      {conn.text && !isEditing && (
+        <g transform={`translate(${midX}, ${midY})`}>
+          <rect
+            x={-(conn.text.length * 4 + 10)}
+            y={-12}
+            width={conn.text.length * 8 + 20}
+            height={24}
+            rx={6}
+            fill="var(--bg)"
+            stroke="var(--h)"
+            strokeWidth={1}
+          />
+          <text
+            x={0}
+            y={4}
+            textAnchor="middle"
+            fill="var(--i)"
+            fontSize={11}
+            fontWeight={500}
+          >
+            {conn.text}
+          </text>
+        </g>
+      )}
+    </g>
+  );
+});
+
 export function StudioCanvas({
   svgRef,
   containerRef,
@@ -123,7 +339,63 @@ export function StudioCanvas({
     copySelected,
     paste,
     pushUndo,
-  } = useDiagramStudioStore();
+  } = useDiagramStudioStore(
+    useShallow((s) => ({
+      elements: s.elements,
+      panX: s.panX,
+      panY: s.panY,
+      zoom: s.zoom,
+      showGrid: s.showGrid,
+      gridType: s.gridType,
+      snapToGrid: s.snapToGrid,
+      gridSize: s.gridSize,
+      activeTool: s.activeTool,
+      selectedShapeType: s.selectedShapeType,
+      selectedIconId: s.selectedIconId,
+      selectedIds: s.selectedIds,
+      hoveredId: s.hoveredId,
+      hoveredAnchor: s.hoveredAnchor,
+      connectorDraft: s.connectorDraft,
+      freehandDraft: s.freehandDraft,
+      smartGuides: s.smartGuides,
+      selectionBox: s.selectionBox,
+      defaultStyles: s.defaultStyles,
+      setPan: s.setPan,
+      setZoom: s.setZoom,
+      setActiveTool: s.setActiveTool,
+      setSelectedIds: s.setSelectedIds,
+      selectElement: s.selectElement,
+      clearSelection: s.clearSelection,
+      selectAll: s.selectAll,
+      setHoveredId: s.setHoveredId,
+      setHoveredAnchor: s.setHoveredAnchor,
+      setSmartGuides: s.setSmartGuides,
+      setSelectionBox: s.setSelectionBox,
+      setQuickAdd: s.setQuickAdd,
+      addElement: s.addElement,
+      updateElement: s.updateElement,
+      updateElements: s.updateElements,
+      updateSelectedElements: s.updateSelectedElements,
+      deleteSelected: s.deleteSelected,
+      duplicateSelected: s.duplicateSelected,
+      startConnectorDraft: s.startConnectorDraft,
+      updateConnectorDraft: s.updateConnectorDraft,
+      finishConnectorDraft: s.finishConnectorDraft,
+      cancelConnectorDraft: s.cancelConnectorDraft,
+      quickAddConnectedShape: s.quickAddConnectedShape,
+      startFreehand: s.startFreehand,
+      appendFreehandPoint: s.appendFreehandPoint,
+      finishFreehand: s.finishFreehand,
+      undo: s.undo,
+      redo: s.redo,
+      groupSelected: s.groupSelected,
+      ungroupSelected: s.ungroupSelected,
+      toggleLockSelected: s.toggleLockSelected,
+      copySelected: s.copySelected,
+      paste: s.paste,
+      pushUndo: s.pushUndo,
+    })),
+  );
 
   // Local interaction tracking
   const [mode, setMode] = useState<InteractionMode>("idle");
@@ -153,6 +425,67 @@ export function StudioCanvas({
   const [editingText, setEditingText] = useState("");
   const [initialEditingHeight, setInitialEditingHeight] = useState<number>(0);
   const textEditorRef = useRef<HTMLTextAreaElement>(null);
+  const pendingPointerMoveRef = useRef<{
+    clientX: number;
+    clientY: number;
+    shiftKey: boolean;
+  } | null>(null);
+  const pointerMoveRafRef = useRef<number | null>(null);
+  const processPointerMoveRef = useRef<
+    (ev: { clientX: number; clientY: number; shiftKey: boolean }) => void
+  >(() => {});
+  const handleElementPointerDownRef = useRef<
+    (e: React.PointerEvent, el: DiagramElement) => void
+  >(() => {});
+  const handleElementDoubleClickRef = useRef<
+    (e: React.MouseEvent, el: DiagramElement) => void
+  >(() => {});
+
+  // O(1) element & selection lookup + memoized layer splits
+  const elementMap = useMemo(() => {
+    const map = new Map<string, DiagramElement>();
+    for (const el of elements) {
+      map.set(el.id, el);
+    }
+    return map;
+  }, [elements]);
+
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const { backgroundElements, connectorElements, foregroundElements } =
+    useMemo(() => {
+      const bgTypes = new Set<string>([
+        "swimlane-horizontal",
+        "swimlane-vertical",
+        "container",
+        "frame",
+      ]);
+      const bg: DiagramElement[] = [];
+      const conns: DiagramElement[] = [];
+      const fg: DiagramElement[] = [];
+      for (const el of elements) {
+        if (bgTypes.has(el.type)) {
+          bg.push(el);
+        } else if (el.type === "connector") {
+          conns.push(el);
+        } else {
+          fg.push(el);
+        }
+      }
+      return {
+        backgroundElements: bg,
+        connectorElements: conns,
+        foregroundElements: fg,
+      };
+    }, [elements]);
+
+  useEffect(() => {
+    return () => {
+      if (pointerMoveRafRef.current !== null) {
+        cancelAnimationFrame(pointerMoveRafRef.current);
+      }
+    };
+  }, []);
 
   // Convert screen coordinates to canvas space
   const screenToCanvas = useCallback(
@@ -782,8 +1115,12 @@ export function StudioCanvas({
     setMode("rotating-element");
   };
 
-  // Global Pointer Move
-  const handlePointerMove = (e: React.PointerEvent) => {
+  // Global Pointer Move (coalesced via requestAnimationFrame to 1 update per frame)
+  const processPointerMove = (e: {
+    clientX: number;
+    clientY: number;
+    shiftKey: boolean;
+  }) => {
     const pt = screenToCanvas(e.clientX, e.clientY);
 
     // 1. Panning
@@ -1056,8 +1393,34 @@ export function StudioCanvas({
     }
   };
 
+  processPointerMoveRef.current = processPointerMove;
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (mode === "idle") return;
+    pendingPointerMoveRef.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      shiftKey: e.shiftKey,
+    };
+    if (pointerMoveRafRef.current === null) {
+      pointerMoveRafRef.current = requestAnimationFrame(() => {
+        pointerMoveRafRef.current = null;
+        const ev = pendingPointerMoveRef.current;
+        if (ev) {
+          pendingPointerMoveRef.current = null;
+          processPointerMoveRef.current(ev);
+        }
+      });
+    }
+  };
+
   // Global Pointer Up
   const handlePointerUp = (e: React.PointerEvent) => {
+    if (pointerMoveRafRef.current !== null) {
+      cancelAnimationFrame(pointerMoveRafRef.current);
+      pointerMoveRafRef.current = null;
+    }
+    pendingPointerMoveRef.current = null;
     const pt = screenToCanvas(e.clientX, e.clientY);
 
     // 1. Finish Drawing Connector or Straight Line
@@ -1207,16 +1570,14 @@ export function StudioCanvas({
 
     // 4. Finish Dragging Elements: update attached connectors' bounds and auto-adjusted sides
     if (mode === "dragging-element") {
-      const movedIds = Array.from(initialElementPositions.keys());
-      const attachedConnectors = elements.filter(
+      const movedIdSet = new Set(initialElementPositions.keys());
+      const attachedConnectors = connectorElements.filter(
         (el) =>
-          el.type === "connector" &&
-          (movedIds.includes(el.from?.id || "") ||
-            movedIds.includes(el.to?.id || "")),
+          movedIdSet.has(el.from?.id || "") || movedIdSet.has(el.to?.id || ""),
       );
       attachedConnectors.forEach((conn) => {
-        const fEl = elements.find((e) => e.id === conn.from?.id);
-        const tEl = elements.find((e) => e.id === conn.to?.id);
+        const fEl = conn.from?.id ? elementMap.get(conn.from.id) : undefined;
+        const tEl = conn.to?.id ? elementMap.get(conn.to.id) : undefined;
         if (fEl && tEl) {
           const optimal = getOptimalAnchorSides(fEl, tEl);
           const fromSide =
@@ -1292,6 +1653,35 @@ export function StudioCanvas({
     setEditingText(element.text || element.connectorLabel || "");
   };
 
+  handleElementPointerDownRef.current = handleElementPointerDown;
+  handleElementDoubleClickRef.current = handleElementDoubleClick;
+
+  const stableOnElementPointerDown = useCallback(
+    (e: React.PointerEvent, el: DiagramElement) =>
+      handleElementPointerDownRef.current(e, el),
+    [],
+  );
+  const stableOnElementDoubleClick = useCallback(
+    (e: React.MouseEvent, el: DiagramElement) =>
+      handleElementDoubleClickRef.current(e, el),
+    [],
+  );
+  const stableOnHoverEnter = useCallback(
+    (id: string) => {
+      if (mode === "idle") setHoveredId(id);
+    },
+    [mode, setHoveredId],
+  );
+  const stableOnHoverLeave = useCallback(() => {
+    if (mode === "idle") setHoveredId(null);
+  }, [mode, setHoveredId]);
+  const stableOnSelect = useCallback(
+    (id: string, shiftKey: boolean) => {
+      selectElement(id, shiftKey);
+    },
+    [selectElement],
+  );
+
   // Right-click context menu
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -1299,143 +1689,24 @@ export function StudioCanvas({
     onContextMenu(e, pt);
   };
 
-  // Render Connectors
+  // Render Connectors using O(1) elementMap lookup and memoized items
   const renderConnectors = () => {
-    return elements
-      .filter((el) => el.type === "connector")
-      .map((conn) => {
-        const fromEl = elements.find((e) => e.id === conn.from?.id);
-        const toEl = elements.find((e) => e.id === conn.to?.id);
-
-        let effectiveFromSide = conn.from?.side || "right";
-        let effectiveToSide = conn.to?.side || "left";
-
-        // Auto-adjust anchor sides and routing dynamically when objects move
-        if (
-          fromEl &&
-          toEl &&
-          conn.from?.auto !== false &&
-          conn.to?.auto !== false
-        ) {
-          const optimal = getOptimalAnchorSides(fromEl, toEl);
-          effectiveFromSide = optimal.fromSide;
-          effectiveToSide = optimal.toSide;
-        }
-
-        let startPt: Point = conn.from?.point || { x: conn.x, y: conn.y };
-        let endPt: Point = conn.to?.point || {
-          x: conn.x + conn.width,
-          y: conn.y + conn.height,
-        };
-
-        if (fromEl) {
-          startPt = getElementAnchor(fromEl, effectiveFromSide);
-        }
-        if (toEl) {
-          endPt = getElementAnchor(toEl, effectiveToSide);
-        }
-
-        // Skip rendering corrupted or orphaned connectors pointing to (0, 0)
-        if (
-          !fromEl &&
-          !toEl &&
-          startPt.x === 0 &&
-          startPt.y === 0 &&
-          endPt.x === 0 &&
-          endPt.y === 0
-        ) {
-          return null;
-        }
-
-        const pathData = generateConnectorPath(
-          startPt,
-          endPt,
-          conn.routing || "curved",
-          effectiveFromSide,
-          effectiveToSide,
-          conn.elbowOffset,
-        );
-
-        const isSelected = selectedIds.includes(conn.id);
-        const strokeColor = isSelected
-          ? "var(--accent)"
-          : conn.stroke || "var(--i)";
-        const strokeDash =
-          conn.strokeStyle === "dashed"
-            ? "8 6"
-            : conn.strokeStyle === "dotted"
-              ? "3 3"
-              : undefined;
-
-        // Label position: midpoint of line
-        const midX = (startPt.x + endPt.x) / 2;
-        const midY = (startPt.y + endPt.y) / 2;
-
-        return (
-          <g
-            key={conn.id}
-            className="cursor-pointer"
-            onClick={(e) => {
-              e.stopPropagation();
-              selectElement(conn.id, e.shiftKey);
-            }}
-            onDoubleClick={(e) => handleElementDoubleClick(e, conn)}
-          >
-            {/* Wider transparent hit area for easy selection */}
-            <path
-              d={pathData}
-              stroke="transparent"
-              strokeWidth={16}
-              fill="none"
-            />
-            <path
-              d={pathData}
-              stroke={strokeColor}
-              strokeWidth={
-                isSelected ? (conn.strokeWidth || 2) + 1 : conn.strokeWidth || 2
-              }
-              strokeDasharray={strokeDash}
-              fill="none"
-              markerEnd={
-                conn.endArrow && conn.endArrow !== "none"
-                  ? "url(#marker-arrow)"
-                  : undefined
-              }
-              markerStart={
-                conn.startArrow === "arrow"
-                  ? "url(#marker-arrow-start)"
-                  : undefined
-              }
-            />
-
-            {/* Middle label text */}
-            {conn.text && editingElementId !== conn.id && (
-              <g transform={`translate(${midX}, ${midY})`}>
-                <rect
-                  x={-(conn.text.length * 4 + 10)}
-                  y={-12}
-                  width={conn.text.length * 8 + 20}
-                  height={24}
-                  rx={6}
-                  fill="var(--bg)"
-                  stroke="var(--h)"
-                  strokeWidth={1}
-                />
-                <text
-                  x={0}
-                  y={4}
-                  textAnchor="middle"
-                  fill="var(--i)"
-                  fontSize={11}
-                  fontWeight={500}
-                >
-                  {conn.text}
-                </text>
-              </g>
-            )}
-          </g>
-        );
-      });
+    return connectorElements.map((conn) => {
+      const fromEl = conn.from?.id ? elementMap.get(conn.from.id) : undefined;
+      const toEl = conn.to?.id ? elementMap.get(conn.to.id) : undefined;
+      return (
+        <MemoizedConnectorItem
+          key={conn.id}
+          conn={conn}
+          fromEl={fromEl}
+          toEl={toEl}
+          isSelected={selectedIdSet.has(conn.id)}
+          isEditing={editingElementId === conn.id}
+          onSelect={stableOnSelect}
+          onDoubleClick={stableOnElementDoubleClick}
+        />
+      );
+    });
   };
 
   // Render active connector draft while pulling
@@ -1840,103 +2111,49 @@ export function StudioCanvas({
         {/* Main Canvas World */}
         <g transform={`translate(${panX}, ${panY}) scale(${zoom})`}>
           {/* Swimlanes, Containers & Frames (Background Layer) */}
-          {elements
-            .filter((el) =>
-              [
-                "swimlane-horizontal",
-                "swimlane-vertical",
-                "container",
-                "frame",
-              ].includes(el.type),
-            )
-            .map((el) => (
-              <g
-                key={el.id}
-                transform={`translate(${el.x}, ${el.y})`}
-                className={mode === "resizing-element" ? "" : "cursor-pointer"}
-                onPointerDown={(e) => handleElementPointerDown(e, el)}
-                onMouseEnter={() => {
-                  if (mode === "idle") setHoveredId(el.id);
-                }}
-                onMouseLeave={() => {
-                  if (mode === "idle") setHoveredId(null);
-                }}
-              >
-                <ShapeRenderer
-                  element={el}
-                  isSelected={selectedIds.includes(el.id)}
-                  isEditing={editingElementId === el.id}
-                />
-              </g>
-            ))}
+          {backgroundElements.map((el) => (
+            <MemoizedShapeItem
+              key={el.id}
+              element={el}
+              isSelected={selectedIdSet.has(el.id)}
+              isEditing={editingElementId === el.id}
+              isResizing={mode === "resizing-element"}
+              onPointerDown={stableOnElementPointerDown}
+              onHoverEnter={stableOnHoverEnter}
+              onHoverLeave={stableOnHoverLeave}
+            />
+          ))}
 
           {/* Connectors Layer */}
           {renderConnectors()}
 
           {/* Standard Shapes and Freehand Strokes */}
-          {elements
-            .filter(
-              (el) =>
-                ![
-                  "connector",
-                  "swimlane-horizontal",
-                  "swimlane-vertical",
-                  "container",
-                  "frame",
-                ].includes(el.type),
-            )
-            .map((el) => {
-              if (el.type === "freehand" && el.points && el.points.length > 1) {
-                let d = `M ${el.points[0]!.x} ${el.points[0]!.y}`;
-                for (let i = 1; i < el.points.length; i++) {
-                  d += ` L ${el.points[i]!.x} ${el.points[i]!.y}`;
-                }
-                return (
-                  <path
-                    key={el.id}
-                    d={d}
-                    stroke={
-                      selectedIds.includes(el.id)
-                        ? "var(--accent)"
-                        : el.stroke || "var(--i)"
-                    }
-                    strokeWidth={el.strokeWidth || 3}
-                    fill="none"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      selectElement(el.id, e.shiftKey);
-                    }}
-                  />
-                );
-              }
-
+          {foregroundElements.map((el) => {
+            if (el.type === "freehand") {
               return (
-                <g
+                <MemoizedFreehandItem
                   key={el.id}
-                  transform={`translate(${el.x}, ${el.y})`}
-                  className={
-                    mode === "resizing-element" ? "" : "cursor-pointer"
-                  }
-                  onPointerDown={(e) => handleElementPointerDown(e, el)}
-                  onDoubleClick={(e) => handleElementDoubleClick(e, el)}
-                  onMouseEnter={() => {
-                    if (mode === "idle") setHoveredId(el.id);
-                  }}
-                  onMouseLeave={() => {
-                    if (mode === "idle") setHoveredId(null);
-                  }}
-                >
-                  <ShapeRenderer
-                    element={el}
-                    isSelected={selectedIds.includes(el.id)}
-                    isEditing={editingElementId === el.id}
-                  />
-                </g>
+                  element={el}
+                  isSelected={selectedIdSet.has(el.id)}
+                  onSelect={stableOnSelect}
+                />
               );
-            })}
+            }
+
+            return (
+              <MemoizedShapeItem
+                key={el.id}
+                element={el}
+                isSelected={selectedIdSet.has(el.id)}
+                isEditing={editingElementId === el.id}
+                isResizing={mode === "resizing-element"}
+                onPointerDown={stableOnElementPointerDown}
+                onDoubleClick={stableOnElementDoubleClick}
+                onHoverEnter={stableOnHoverEnter}
+                onHoverLeave={stableOnHoverLeave}
+              />
+            );
+          })}
 
           {/* Active Connector Draft */}
           {renderConnectorDraft()}
@@ -2071,8 +2288,7 @@ export function StudioCanvas({
       {/* In-Place Text Editor Overlay */}
       {editingElementId &&
         (() => {
-          const targetEl =
-            elements.find((e) => e.id === editingElementId) || singleSelected;
+          const targetEl = elementMap.get(editingElementId) || singleSelected;
           if (!targetEl) return null;
 
           const { px, py } = getElementTextPadding(targetEl);
@@ -2082,8 +2298,12 @@ export function StudioCanvas({
           let height = Math.max(20, targetEl.height - py * 2) * zoom;
 
           if (targetEl.type === "connector") {
-            const fromEl = elements.find((e) => e.id === targetEl.from?.id);
-            const toEl = elements.find((e) => e.id === targetEl.to?.id);
+            const fromEl = targetEl.from?.id
+              ? elementMap.get(targetEl.from.id)
+              : undefined;
+            const toEl = targetEl.to?.id
+              ? elementMap.get(targetEl.to.id)
+              : undefined;
             const startPt = fromEl
               ? getElementAnchor(fromEl, targetEl.from?.side || "right")
               : targetEl.from?.point || { x: targetEl.x, y: targetEl.y };

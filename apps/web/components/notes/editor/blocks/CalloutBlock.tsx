@@ -93,9 +93,7 @@ export function CalloutBlock({
     onFocus?.();
   };
 
-  const handleBlur = () => {
-    isUserEditingRef.current = false;
-    onBlur?.();
+  const syncRichTextImmediate = () => {
     if (editableRef.current) {
       const newRichText = htmlToRichText(editableRef.current);
       updateBlockContent(block.blockId, {
@@ -107,6 +105,12 @@ export function CalloutBlock({
     }
   };
 
+  const handleBlur = () => {
+    isUserEditingRef.current = false;
+    onBlur?.();
+    syncRichTextImmediate();
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       onOpenSlash?.();
@@ -114,26 +118,31 @@ export function CalloutBlock({
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
       e.preventDefault();
       toggleRichTextFormat("bold");
+      syncRichTextImmediate();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
       e.preventDefault();
       toggleRichTextFormat("italic");
+      syncRichTextImmediate();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "u") {
       e.preventDefault();
       toggleRichTextFormat("underline");
+      syncRichTextImmediate();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
       e.preventDefault();
       toggleRichTextFormat("strike");
+      syncRichTextImmediate();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "e") {
       e.preventDefault();
       toggleRichTextFormat("code");
+      syncRichTextImmediate();
       return;
     }
     if (e.key === "Enter" && !e.shiftKey) {
@@ -171,9 +180,9 @@ export function CalloutBlock({
         ref={editableRef}
         contentEditable
         suppressContentEditableWarning
-        dangerouslySetInnerHTML={{ __html: richTextToHtml(richText) }}
         onFocus={handleFocus}
         onBlur={handleBlur}
+        onInput={syncRichTextImmediate}
         onKeyDown={handleKeyDown}
         data-placeholder="Callout text…"
         className="flex-1 min-w-0 text-[var(--b)] outline-none cursor-text empty:before:content-[attr(data-placeholder)] empty:before:text-[var(--m)]/40 empty:before:pointer-events-none"

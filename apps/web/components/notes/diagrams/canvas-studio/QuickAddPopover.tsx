@@ -1,6 +1,7 @@
 "use client";
 
 // Fast quick-add shape chooser popping up on connection drag-release or '+' buttons
+import { useShallow } from "zustand/react/shallow";
 import { useDiagramStudioStore } from "@/store/diagramStudioStore";
 import { ElementType } from "./types";
 import { Square, Diamond, Circle, Database, FileText, X } from "lucide-react";
@@ -13,7 +14,16 @@ export function QuickAddPopover() {
     panX,
     panY,
     zoom,
-  } = useDiagramStudioStore();
+  } = useDiagramStudioStore(
+    useShallow((s) => ({
+      isQuickAddOpen: s.isQuickAddOpen,
+      setQuickAdd: s.setQuickAdd,
+      quickAddConnectedShape: s.quickAddConnectedShape,
+      panX: s.panX,
+      panY: s.panY,
+      zoom: s.zoom,
+    })),
+  );
 
   if (!isQuickAddOpen) return null;
 

@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Pause, Play, RotateCcw, Timer, Plus, Minus } from "lucide-react";
 import { useFitnessStore } from "@/store/fitnessStore";
 import { formatTimerSeconds } from "@/lib/fitnessUtils";
@@ -16,7 +17,18 @@ export function RestTimerBar() {
     resumeRestTimer,
     resetRestTimer,
     tickRestTimer,
-  } = useFitnessStore();
+  } = useFitnessStore(
+    useShallow((s) => ({
+      restTimerSeconds: s.restTimerSeconds,
+      restTimerTotal: s.restTimerTotal,
+      restTimerRunning: s.restTimerRunning,
+      startRestTimer: s.startRestTimer,
+      pauseRestTimer: s.pauseRestTimer,
+      resumeRestTimer: s.resumeRestTimer,
+      resetRestTimer: s.resetRestTimer,
+      tickRestTimer: s.tickRestTimer,
+    })),
+  );
 
   useEffect(() => {
     if (!restTimerRunning) return;
