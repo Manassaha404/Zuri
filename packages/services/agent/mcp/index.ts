@@ -18,12 +18,7 @@ export interface MCPClientOptions {
 
 // Instantiate MultiServerMCPClient configured with user authentication headers
 export function getMCPClient(options: MCPClientOptions = {}) {
-  const {
-    accessToken,
-    refreshToken,
-    serverUrl = process.env.MCP_SERVER_URL || "http://localhost:9000/mcp",
-  } = options;
-
+  const { accessToken, refreshToken, serverUrl = env.MCP_SERVER_URL } = options;
   const headers: Record<string, string> = {};
   if (accessToken) {
     headers["authorization"] = `Bearer ${accessToken}`;
