@@ -947,7 +947,7 @@ export function Sidebar({
                     className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-[var(--i)] hover:bg-[var(--s)] transition-colors text-left"
                   >
                     <HelpCircle size={15} className="text-[var(--m)]" />
-                    <span>Get Help</span>
+                    <span>Connect MCP Server</span>
                   </button>
                   <button
                     type="button"
