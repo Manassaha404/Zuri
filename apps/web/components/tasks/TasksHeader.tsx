@@ -16,6 +16,7 @@ import {
   X,
   Tag,
   Repeat,
+  RefreshCw,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useUIStore } from "@/store/uiStore";
@@ -33,6 +34,8 @@ export function TasksHeader({ onOpenCreateModal }: TasksHeaderProps) {
     projects,
     activeView,
     filters,
+    isRefetching,
+    refetch,
     setActiveView,
     setSearchQuery,
     setPriorityFilter,
@@ -168,6 +171,19 @@ export function TasksHeader({ onOpenCreateModal }: TasksHeaderProps) {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isRefetching}
+            title="Reload data"
+            aria-label="Reload data"
+            className="w-9 h-9 rounded-lg border border-[var(--h)] bg-[var(--s)] text-[var(--m)] hover:text-[var(--i)] flex items-center justify-center transition-colors disabled:opacity-60"
+          >
+            <RefreshCw
+              size={16}
+              className={isRefetching ? "animate-spin" : ""}
+            />
+          </button>
           <ThemeToggle
             darkMode={darkMode}
             onToggle={toggleTheme}

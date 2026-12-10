@@ -14,11 +14,12 @@ export function NotebookSelector() {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const activeNotebook =
-    notebooks.find((n) => n.notebookId === activeNotebookId) || notebooks[0];
   const activeNotebooks = sortByPosition(
     notebooks.filter((n) => !n.isArchived),
   );
+  const activeNotebook =
+    activeNotebooks.find((n) => n.notebookId === activeNotebookId) ||
+    activeNotebooks[0];
 
   const ActiveIcon = getLucideIcon(activeNotebook?.icon, BookOpen);
 
@@ -69,20 +70,22 @@ export function NotebookSelector() {
                 const isCurrent = nb.notebookId === activeNotebookId;
 
                 return (
-                  <button
+                  <div
                     key={nb.notebookId}
-                    type="button"
-                    onClick={() => {
-                      setActiveNotebook(nb.notebookId);
-                      setIsOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors ${
+                    className={`group flex w-full items-center justify-between rounded-xl px-2 py-1.5 transition-colors ${
                       isCurrent
                         ? "bg-[var(--s)] text-[var(--i)] font-bold shadow-2xs"
                         : "text-[var(--b)] hover:bg-[var(--s)]/70 hover:text-[var(--i)]"
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveNotebook(nb.notebookId);
+                        setIsOpen(false);
+                      }}
+                      className="flex flex-1 items-center gap-2.5 min-w-0 px-1 py-1 text-left"
+                    >
                       <div
                         className="flex h-7 w-7 items-center justify-center rounded-lg shrink-0"
                         style={{
@@ -97,11 +100,25 @@ export function NotebookSelector() {
                       <span className="truncate text-sm font-medium">
                         {nb.title}
                       </span>
+                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {isCurrent && (
+                        <Check className="h-4 w-4 text-[var(--i)] shrink-0" />
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openNotebookModal(nb);
+                          setIsOpen(false);
+                        }}
+                        title="Notebook settings & delete"
+                        className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-[var(--m)] hover:text-[var(--i)] hover:bg-[var(--bg)] transition-all"
+                      >
+                        <Settings className="h-3.5 w-3.5" />
+                      </button>
                     </div>
-                    {isCurrent && (
-                      <Check className="h-4 w-4 text-[var(--i)] shrink-0" />
-                    )}
-                  </button>
+                  </div>
                 );
               })}
             </div>

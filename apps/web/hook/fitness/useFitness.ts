@@ -529,6 +529,8 @@ export function useFitness() {
 
   return {
     isLoading: workspaceQuery.isLoading,
+    isRefetching: workspaceQuery.isRefetching,
+    refetch: workspaceQuery.refetch,
     activeTab,
     unit,
     isDeloadWeek,

@@ -17,6 +17,7 @@ import {
   Tag,
   ArrowLeft,
   Settings,
+  RefreshCw,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useUIStore } from "@/store/uiStore";
@@ -49,7 +50,7 @@ export function ExpensesHeader({
 }: ExpensesHeaderProps) {
   const router = useRouter();
   const { darkMode, toggleTheme } = useUIStore();
-  const { currency, setCurrency } = useExpenses();
+  const { currency, setCurrency, isRefetching, refetch } = useExpenses();
   const { activeTab, setActiveTab, selectedMonth, setSelectedMonth } =
     useExpenseStore();
 
@@ -120,6 +121,21 @@ export function ExpensesHeader({
             className="px-2.5 py-1.5 bg-[var(--bg)] border border-[var(--h)] rounded-lg text-xs font-semibold text-[var(--i)] hover:border-[var(--m)] transition-colors cursor-pointer"
             title="Filter Month"
           />
+
+          {/* Reload Data */}
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isRefetching}
+            title="Reload data"
+            aria-label="Reload data"
+            className="w-8 h-8 rounded-lg border border-[var(--h)] bg-[var(--bg)] flex items-center justify-center text-[var(--m)] hover:text-[var(--i)] transition-colors disabled:opacity-60"
+          >
+            <RefreshCw
+              size={14}
+              className={isRefetching ? "animate-spin" : ""}
+            />
+          </button>
 
           {/* Theme Toggle */}
           <ThemeToggle

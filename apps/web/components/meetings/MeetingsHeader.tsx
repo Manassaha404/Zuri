@@ -123,7 +123,7 @@ export function MeetingsHeader({ onOpenCreateModal }: MeetingsHeaderProps) {
           <button
             type="button"
             onClick={onOpenCreateModal}
-            className="bt p text-xs sm:text-sm font-semibold flex items-center gap-2 px-3.5 py-2 whitespace-nowrap"
+            className="bt p !w-auto !h-9 text-xs sm:text-sm font-semibold flex items-center gap-2 px-3.5 whitespace-nowrap"
           >
             <Plus size={16} />
             <span>New Meeting</span>
@@ -273,7 +273,7 @@ export function MeetingsHeader({ onOpenCreateModal }: MeetingsHeaderProps) {
               type="button"
               onClick={resetFilters}
               title="Reset search and filters"
-              className="bt text-xs px-2.5 py-1.5 text-[var(--m)] hover:text-red-500 hover:border-red-500/30 shrink-0"
+              className="bt !w-auto !h-8 text-xs px-2.5 text-[var(--m)] hover:text-red-500 hover:border-red-500/30 shrink-0"
             >
               <X size={13} />
               <span className="hidden md:inline">Clear</span>

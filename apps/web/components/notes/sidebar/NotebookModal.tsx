@@ -4,7 +4,7 @@
 import { useState, useEffect } from "react";
 import { useNotesStore } from "@/store/notesStore";
 import { useNotes } from "@/hook/notes";
-import { X } from "lucide-react";
+import { X, Trash2 } from "lucide-react";
 import { IconPicker } from "./IconPicker";
 
 const COLOR_OPTIONS = [
@@ -20,14 +20,21 @@ export function NotebookModal() {
   const { isNotebookModalOpen, editingNotebook, closeNotebookModal } =
     useNotesStore();
 
-  const { createNotebook, updateNotebook } = useNotes();
+  const {
+    createNotebook,
+    updateNotebook,
+    archiveNotebook,
+    deleteNotebookPermanently,
+  } = useNotes();
 
   const [title, setTitle] = useState("");
   const [icon, setIcon] = useState("BookOpen");
   const [color, setColor] = useState("#3b82f6");
   const [coverUrl, setCoverUrl] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
+    setConfirmDelete(false);
     if (editingNotebook) {
       setTitle(editingNotebook.title);
       setIcon(editingNotebook.icon || "BookOpen");
@@ -146,21 +153,73 @@ export function NotebookModal() {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--h)]">
-            <button
-              type="button"
-              onClick={closeNotebookModal}
-              className="rounded-lg border border-[var(--h)] px-4 py-2 text-xs font-medium text-[var(--b)] hover:bg-[var(--s)] transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="rounded-lg bg-[var(--p)] px-4 py-2 text-xs font-semibold text-[var(--pt)] hover:opacity-90 active:scale-[0.99] transition-all"
-            >
-              {editingNotebook ? "Save Changes" : "Create Notebook"}
-            </button>
-          </div>
+          {confirmDelete && editingNotebook ? (
+            <div className="flex flex-col gap-2.5 pt-3 border-t border-[var(--h)]">
+              <p className="text-xs font-medium text-red-500">
+                Delete &ldquo;{editingNotebook.title}&rdquo;? You can move it to
+                Trash or delete it permanently.
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="rounded-lg border border-[var(--h)] px-3 py-1.5 text-xs font-medium text-[var(--b)] hover:bg-[var(--s)] transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await archiveNotebook(editingNotebook.notebookId);
+                    closeNotebookModal();
+                  }}
+                  className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 transition-colors"
+                >
+                  Move to Trash
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await deleteNotebookPermanently(editingNotebook.notebookId);
+                    closeNotebookModal();
+                  }}
+                  className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 transition-colors"
+                >
+                  Delete Forever
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2.5 pt-3 border-t border-[var(--h)]">
+              <div>
+                {editingNotebook && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/25 px-3 py-2 text-xs font-medium text-red-500 hover:bg-red-500/10 transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Delete</span>
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={closeNotebookModal}
+                  className="rounded-lg border border-[var(--h)] px-4 py-2 text-xs font-medium text-[var(--b)] hover:bg-[var(--s)] transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[var(--p)] px-4 py-2 text-xs font-semibold text-[var(--pt)] hover:opacity-90 active:scale-[0.99] transition-all"
+                >
+                  {editingNotebook ? "Save Changes" : "Create Notebook"}
+                </button>
+              </div>
+            </div>
+          )}
         </form>
       </div>
     </div>

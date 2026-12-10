@@ -14,6 +14,7 @@ import {
   List,
   ArrowLeft,
   MessageSquare,
+  RefreshCw,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useUIStore } from "@/store/uiStore";
@@ -28,7 +29,8 @@ interface HabitsHeaderProps {
 export function HabitsHeader({ onOpenCreateModal }: HabitsHeaderProps) {
   const { darkMode, toggleTheme } = useUIStore();
   const { activeTab, setActiveTab, viewMode, setViewMode } = useHabitStore();
-  const { habits, checkIns, streakFreezes } = useHabits();
+  const { habits, checkIns, streakFreezes, isRefetching, refetch } =
+    useHabits();
 
   const todayKey = getTodayKey();
 
@@ -113,6 +115,21 @@ export function HabitsHeader({ onOpenCreateModal }: HabitsHeaderProps) {
           >
             <Plus size={15} />
             <span>New Habit</span>
+          </button>
+
+          {/* Reload Data */}
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isRefetching}
+            title="Reload data"
+            aria-label="Reload data"
+            className="w-9 h-9 rounded-lg border border-[var(--h)] bg-[var(--s)] text-[var(--m)] hover:text-[var(--i)] flex items-center justify-center transition-colors disabled:opacity-60"
+          >
+            <RefreshCw
+              size={15}
+              className={isRefetching ? "animate-spin" : ""}
+            />
           </button>
 
           {/* Dark / Light Mode Toggle beside New Habit */}

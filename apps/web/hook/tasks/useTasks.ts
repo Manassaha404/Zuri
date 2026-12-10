@@ -457,6 +457,8 @@ export function useTasks() {
     filters,
     pomodoro,
     isLoading: workspaceQuery.isLoading,
+    isRefetching: workspaceQuery.isRefetching,
+    refetch: workspaceQuery.refetch,
     setActiveView,
     setSearchQuery,
     setProjectFilter,

@@ -9,9 +9,9 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 export const metadata: Metadata = {
   title: {
     template: "%s · Zuri",
-    default: "Zuri — AI Chat",
+    default: "Zuri",
   },
-  description: "Zuri — Next-generation AI Chat and Intelligent Workspace.",
+  description: "Zuri - Your ultimate partner of daily life",
 };
 
 export default function RootLayout({
