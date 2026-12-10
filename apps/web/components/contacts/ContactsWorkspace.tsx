@@ -13,6 +13,7 @@ import {
   Edit3,
   Trash2,
   Users,
+  RefreshCw,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useInitUIStore, useUIStore } from "@/store/uiStore";
@@ -23,8 +24,14 @@ import type { ContactItem } from "./types";
 export function ContactsWorkspace() {
   useInitUIStore();
   const { darkMode, toggleTheme } = useUIStore();
-  const { contacts, searchQuery, setSearchQuery, deleteContact } =
-    useContacts();
+  const {
+    contacts,
+    searchQuery,
+    isRefetching,
+    refetch,
+    setSearchQuery,
+    deleteContact,
+  } = useContacts();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingContact, setEditingContact] = useState<ContactItem | null>(
@@ -67,6 +74,19 @@ export function ContactsWorkspace() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={isRefetching}
+              title="Reload data"
+              aria-label="Reload data"
+              className="w-9 h-9 rounded-lg border border-[var(--h)] bg-[var(--s)] text-[var(--m)] hover:text-[var(--i)] flex items-center justify-center transition-colors disabled:opacity-60"
+            >
+              <RefreshCw
+                size={16}
+                className={isRefetching ? "animate-spin" : ""}
+              />
+            </button>
             <ThemeToggle
               darkMode={darkMode}
               onToggle={toggleTheme}

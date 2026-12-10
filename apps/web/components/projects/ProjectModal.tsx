@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, ChevronDown } from "lucide-react";
+import { X, ChevronDown, Trash2 } from "lucide-react";
 import { useTasks } from "@/hook/tasks";
 import { useProjectBoard } from "@/hook/projects";
 import type { ProjectStatus, TaskProject } from "@/components/tasks/types";
@@ -27,7 +27,7 @@ export function ProjectModal({
   initialProject,
   onClose,
 }: ProjectModalProps) {
-  const { addProject, updateProject } = useTasks();
+  const { projects, addProject, updateProject, deleteProject } = useTasks();
   const { setActiveProject } = useProjectBoard();
 
   const [name, setName] = useState("");
@@ -35,9 +35,11 @@ export function ProjectModal({
   const [status, setStatus] = useState<ProjectStatus>("active");
   const [deadline, setDeadline] = useState("");
   const [color, setColor] = useState<string>(COLORS[0] ?? "#3b82f6");
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    setConfirmDelete(false);
     if (initialProject) {
       setName(initialProject.name);
       setDescription(initialProject.description || "");
@@ -189,18 +191,65 @@ export function ProjectModal({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--h)]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="bt text-xs px-4 py-2"
-            >
-              Cancel
-            </button>
-            <button type="submit" className="bt p text-xs px-4 py-2">
-              {initialProject ? "Save Project" : "Create Project"}
-            </button>
-          </div>
+          {confirmDelete && initialProject ? (
+            <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--h)]">
+              <p className="text-xs font-medium text-red-500">
+                Delete &ldquo;{initialProject.name}&rdquo;? All board columns,
+                cards, and sprints in this project will be removed.
+              </p>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="bt !w-auto !h-8 text-xs px-3"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await deleteProject(initialProject.id);
+                    onClose();
+                  }}
+                  className="rounded-lg bg-red-600 px-3.5 h-8 text-xs font-semibold text-white hover:bg-red-700 transition-colors"
+                >
+                  Confirm Delete
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--h)]">
+              <div>
+                {initialProject &&
+                  initialProject.id !== "proj-inbox" &&
+                  projects.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/25 px-3 h-8 text-xs font-medium text-red-500 hover:bg-red-500/10 transition-colors"
+                    >
+                      <Trash2 size={13} />
+                      <span>Delete</span>
+                    </button>
+                  )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="bt !w-auto !h-9 text-xs px-4"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="bt p !w-auto !h-9 text-xs px-4"
+                >
+                  {initialProject ? "Save Project" : "Create Project"}
+                </button>
+              </div>
+            </div>
+          )}
         </form>
       </div>
     </div>

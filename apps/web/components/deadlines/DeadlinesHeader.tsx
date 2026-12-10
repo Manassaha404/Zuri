@@ -12,10 +12,12 @@ import {
   Search,
   ArrowLeft,
   Tag,
+  RefreshCw,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useUIStore } from "@/store/uiStore";
 import { useDeadlineStore } from "@/store/deadlineStore";
+import { useDeadlines } from "@/hook/deadlines";
 import type { DeadlineViewTab, DeadlinePriority } from "./types";
 
 interface DeadlinesHeaderProps {
@@ -29,6 +31,7 @@ export function DeadlinesHeader({
 }: DeadlinesHeaderProps) {
   const router = useRouter();
   const { darkMode, toggleTheme } = useUIStore();
+  const { isRefetching, refetch } = useDeadlines();
   const {
     activeTab,
     setActiveTab,
@@ -122,6 +125,20 @@ export function DeadlinesHeader({
           >
             <Tag size={13} className="text-[var(--accent)]" />
             <span>Categories</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isRefetching}
+            title="Reload data"
+            aria-label="Reload data"
+            className="w-9 h-9 rounded-lg border border-[var(--h)] bg-[var(--bg)] text-[var(--m)] hover:text-[var(--i)] flex items-center justify-center transition-colors disabled:opacity-60"
+          >
+            <RefreshCw
+              size={15}
+              className={isRefetching ? "animate-spin" : ""}
+            />
           </button>
 
           <div className="border border-[var(--h)] rounded-lg p-0.5 bg-[var(--bg)]">

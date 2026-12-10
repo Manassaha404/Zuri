@@ -547,6 +547,8 @@ export function useProjectBoard() {
     milestones,
     filters,
     isLoading: boardQuery.isLoading,
+    isRefetching: boardQuery.isRefetching,
+    refetch: boardQuery.refetch,
     setActiveProject,
     setSwimlaneMode,
     setShowBurndown,

@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Settings,
   X,
+  RefreshCw,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useUIStore } from "@/store/uiStore";
@@ -51,8 +52,16 @@ export function ProjectsHeader({
   onOpenNewCard,
 }: ProjectsHeaderProps) {
   const { darkMode, toggleTheme } = useUIStore();
-  const { projects } = useTasks();
-  const { contacts } = useContacts();
+  const {
+    projects,
+    isRefetching: isTasksRefetching,
+    refetch: refetchTasks,
+  } = useTasks();
+  const {
+    contacts,
+    isRefetching: isContactsRefetching,
+    refetch: refetchContacts,
+  } = useContacts();
   const {
     activeProjectId,
     swimlaneMode,
@@ -60,6 +69,8 @@ export function ProjectsHeader({
     cards,
     sprints,
     filters,
+    isRefetching: isBoardRefetching,
+    refetch: refetchBoard,
     setActiveProject,
     setSwimlaneMode,
     setShowBurndown,
@@ -143,6 +154,32 @@ export function ProjectsHeader({
           >
             <TrendingDown size={14} />
             <span>Sprints &amp; Burndown</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              void Promise.all([
+                refetchBoard(),
+                refetchTasks(),
+                refetchContacts(),
+              ]);
+            }}
+            disabled={
+              isBoardRefetching || isTasksRefetching || isContactsRefetching
+            }
+            title="Reload data"
+            aria-label="Reload data"
+            className="w-9 h-9 rounded-lg border border-[var(--h)] bg-[var(--s)] text-[var(--m)] hover:text-[var(--i)] flex items-center justify-center transition-colors disabled:opacity-60"
+          >
+            <RefreshCw
+              size={16}
+              className={
+                isBoardRefetching || isTasksRefetching || isContactsRefetching
+                  ? "animate-spin"
+                  : ""
+              }
+            />
           </button>
 
           <ThemeToggle

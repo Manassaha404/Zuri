@@ -14,10 +14,12 @@ import {
   HeartPulse,
   ShieldAlert,
   User,
+  RefreshCw,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useUIStore } from "@/store/uiStore";
 import { useFitnessStore } from "@/store/fitnessStore";
+import { useFitness } from "@/hook/fitness";
 import type { FitnessWorkspaceTab } from "./types";
 
 interface FitnessHeaderProps {
@@ -33,6 +35,7 @@ export function FitnessHeader({
 }: FitnessHeaderProps) {
   const router = useRouter();
   const { darkMode, toggleTheme } = useUIStore();
+  const { isRefetching, refetch } = useFitness();
   const {
     activeTab,
     setActiveTab,
@@ -156,6 +159,20 @@ export function FitnessHeader({
             title="Toggle weight unit"
           >
             {unit}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isRefetching}
+            title="Reload data"
+            aria-label="Reload data"
+            className="w-8 h-8 rounded-lg border border-[var(--h)] bg-[var(--bg)] text-[var(--m)] hover:text-[var(--i)] flex items-center justify-center transition-colors disabled:opacity-60"
+          >
+            <RefreshCw
+              size={14}
+              className={isRefetching ? "animate-spin" : ""}
+            />
           </button>
 
           <ThemeToggle darkMode={darkMode} onToggle={toggleTheme} />

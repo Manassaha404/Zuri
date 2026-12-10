@@ -60,6 +60,13 @@ export function MeetingModal({
   const [newActionDue, setNewActionDue] = useState("");
 
   useEffect(() => {
+    setTagInput("");
+    setAttendeeName("");
+    setAttendeeEmail("");
+    setNewActionText("");
+    setNewActionOwner("");
+    setNewActionDue("");
+
     if (initialMeeting) {
       setTitle(initialMeeting.title);
       setDate(initialMeeting.date);
@@ -87,7 +94,7 @@ export function MeetingModal({
       setLocationOrLink("");
       setType("standup");
       setTags(["Sprint"]);
-      setAttendees([{ name: "Alex Rivers", email: "alex@zuri.app" }]);
+      setAttendees([]);
       setAgendaMarkdown(
         "### Agenda\n- Discussion point 1\n- Discussion point 2",
       );
@@ -254,8 +261,8 @@ export function MeetingModal({
           </div>
 
           {/* Date, Start Time, End Time & Meeting Type */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-[var(--i)] mb-1">
                 Date *
               </label>
@@ -268,7 +275,49 @@ export function MeetingModal({
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--i)] mb-1">
+                Type *
+              </label>
+              <select
+                value={type}
+                onChange={(e) => setType(e.target.value as MeetingType)}
+                className="styled-select w-full px-3 py-2 text-xs rounded-lg border border-[var(--h)] bg-[var(--bg)] text-[var(--i)] font-medium focus:outline-none focus:border-[var(--p)] cursor-pointer"
+              >
+                <option
+                  value="standup"
+                  className="bg-[var(--surface-card)] text-[var(--i)]"
+                >
+                  Standup
+                </option>
+                <option
+                  value="1:1"
+                  className="bg-[var(--surface-card)] text-[var(--i)]"
+                >
+                  1:1 Meeting
+                </option>
+                <option
+                  value="class"
+                  className="bg-[var(--surface-card)] text-[var(--i)]"
+                >
+                  Class / Lecture
+                </option>
+                <option
+                  value="interview"
+                  className="bg-[var(--surface-card)] text-[var(--i)]"
+                >
+                  Interview
+                </option>
+                <option
+                  value="other"
+                  className="bg-[var(--surface-card)] text-[var(--i)]"
+                >
+                  Other
+                </option>
+              </select>
+            </div>
+
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-[var(--i)] mb-1">
                 Start Time *
               </label>
@@ -281,7 +330,7 @@ export function MeetingModal({
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-[var(--i)] mb-1">
                 End Time *
               </label>
@@ -292,23 +341,6 @@ export function MeetingModal({
                 onChange={(e) => setEndTime(e.target.value)}
                 className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--h)] bg-[var(--bg)] text-[var(--i)] focus:outline-none focus:border-[var(--p)]"
               />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[var(--i)] mb-1">
-                Type *
-              </label>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value as MeetingType)}
-                className="styled-select w-full px-3 py-2 text-xs rounded-lg border border-[var(--h)] bg-[var(--bg)] text-[var(--i)] font-medium focus:outline-none focus:border-[var(--p)] cursor-pointer"
-              >
-                <option value="standup">Standup</option>
-                <option value="1:1">1:1 Meeting</option>
-                <option value="class">Class / Lecture</option>
-                <option value="interview">Interview</option>
-                <option value="other">Other</option>
-              </select>
             </div>
           </div>
 
@@ -393,7 +425,7 @@ export function MeetingModal({
                 <button
                   type="button"
                   onClick={handleAddAttendee}
-                  className="bt text-xs px-3 py-1.5 font-medium shrink-0 self-end sm:self-auto"
+                  className="bt !w-auto !h-8 text-xs px-3.5 font-medium shrink-0 self-end sm:self-auto"
                 >
                   Add
                 </button>
@@ -442,7 +474,7 @@ export function MeetingModal({
               <button
                 type="button"
                 onClick={handleAddTag}
-                className="bt text-xs px-3 py-1.5 font-medium shrink-0"
+                className="bt !w-auto !h-8 text-xs px-3.5 font-medium shrink-0"
               >
                 Add Tag
               </button>
@@ -451,7 +483,7 @@ export function MeetingModal({
 
           {/* Reminders Pill Checkboxes */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--i)] mb-1.5 flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--i)] mb-1.5">
               <Bell size={13} className="text-[var(--m)]" />
               <span>Reminders Before Start</span>
             </label>
@@ -478,7 +510,7 @@ export function MeetingModal({
 
           {/* Agenda Markdown */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--i)] mb-1 flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--i)] mb-1">
               <AlignLeft size={13} className="text-[var(--m)]" />
               <span>Agenda (Markdown supported)</span>
             </label>
@@ -493,7 +525,7 @@ export function MeetingModal({
 
           {/* Notes Markdown */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--i)] mb-1 flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--i)] mb-1">
               <FileText size={13} className="text-[var(--m)]" />
               <span>Meeting Notes (Markdown supported)</span>
             </label>
@@ -508,7 +540,7 @@ export function MeetingModal({
 
           {/* Action Items Capture */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--i)] mb-1.5 flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--i)] mb-1.5">
               <ListTodo size={13} className="text-[var(--m)]" />
               <span>Action Items Captured During Meeting</span>
             </label>
@@ -549,8 +581,8 @@ export function MeetingModal({
             )}
 
             {/* Quick action item input row */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 w-full min-w-0">
-              <div className="sm:col-span-6 min-w-0">
+            <div className="flex flex-col gap-2 w-full min-w-0">
+              <div className="flex items-center gap-2 w-full min-w-0">
                 <input
                   type="text"
                   placeholder="Action item description..."
@@ -562,38 +594,33 @@ export function MeetingModal({
                       handleAddActionItem();
                     }
                   }}
-                  className="w-full px-3 py-1.5 text-xs rounded-lg border border-[var(--h)] bg-[var(--bg)] text-[var(--i)] placeholder:text-[var(--m)] focus:outline-none focus:border-[var(--p)]"
+                  className="flex-1 min-w-0 px-3 py-1.5 text-xs rounded-lg border border-[var(--h)] bg-[var(--bg)] text-[var(--i)] placeholder:text-[var(--m)] focus:outline-none focus:border-[var(--p)]"
                 />
+                <button
+                  type="button"
+                  onClick={handleAddActionItem}
+                  className="bt !w-auto !h-8 text-xs px-3 font-medium shrink-0"
+                  title="Add Action Item"
+                >
+                  <Plus size={14} />
+                  <span>Add</span>
+                </button>
               </div>
 
-              <div className="sm:col-span-3 min-w-0">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full min-w-0">
                 <input
                   type="text"
                   placeholder="Owner (optional)"
                   value={newActionOwner}
                   onChange={(e) => setNewActionOwner(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-lg border border-[var(--h)] bg-[var(--bg)] text-[var(--i)] placeholder:text-[var(--m)] focus:outline-none focus:border-[var(--p)]"
+                  className="w-full min-w-0 px-3 py-1.5 text-xs rounded-lg border border-[var(--h)] bg-[var(--bg)] text-[var(--i)] placeholder:text-[var(--m)] focus:outline-none focus:border-[var(--p)]"
                 />
-              </div>
-
-              <div className="sm:col-span-2 min-w-0">
                 <input
                   type="date"
                   value={newActionDue}
                   onChange={(e) => setNewActionDue(e.target.value)}
-                  className="w-full px-2 py-1.5 text-xs rounded-lg border border-[var(--h)] bg-[var(--bg)] text-[var(--i)] focus:outline-none focus:border-[var(--p)]"
+                  className="w-full min-w-0 px-3 py-1.5 text-xs rounded-lg border border-[var(--h)] bg-[var(--bg)] text-[var(--i)] focus:outline-none focus:border-[var(--p)]"
                 />
-              </div>
-
-              <div className="sm:col-span-1 flex items-center justify-end">
-                <button
-                  type="button"
-                  onClick={handleAddActionItem}
-                  className="bt text-xs px-2.5 py-1.5 font-medium w-full justify-center"
-                  title="Add Action Item"
-                >
-                  <Plus size={14} />
-                </button>
               </div>
             </div>
           </div>
@@ -603,13 +630,13 @@ export function MeetingModal({
             <button
               type="button"
               onClick={onClose}
-              className="bt text-xs px-4 py-2 font-medium"
+              className="bt !w-auto !h-9 text-xs px-4 font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="bt p text-xs px-5 py-2 font-semibold"
+              className="bt p !w-auto !h-9 text-xs px-5 font-semibold"
             >
               {initialMeeting ? "Save Changes" : "Create Meeting"}
             </button>

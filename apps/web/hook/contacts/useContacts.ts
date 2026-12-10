@@ -150,6 +150,8 @@ export function useContacts() {
     searchQuery,
     roleFilter,
     isLoading: contactsQuery.isLoading,
+    isRefetching: contactsQuery.isRefetching,
+    refetch: contactsQuery.refetch,
     setSearchQuery,
     setRoleFilter,
     addContact,

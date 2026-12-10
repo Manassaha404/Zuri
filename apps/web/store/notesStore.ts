@@ -411,13 +411,36 @@ export const useNotesStore = create<NotesState>()(
 
       archiveNotebook: (id) => {
         const now = new Date().toISOString();
-        set((state) => ({
-          notebooks: state.notebooks.map((nb) =>
+        set((state) => {
+          const updatedNotebooks = state.notebooks.map((nb) =>
             nb.notebookId === id
               ? { ...nb, isArchived: true, archivedAt: now }
               : nb,
-          ),
-        }));
+          );
+          const nextActiveNb =
+            state.activeNotebookId === id
+              ? updatedNotebooks.find((nb) => !nb.isArchived)?.notebookId || ""
+              : state.activeNotebookId;
+          const nextChapter =
+            state.activeNotebookId === id
+              ? state.chapters.find(
+                  (c) => c.notebookId === nextActiveNb && !c.isArchived,
+                )?.chapterId || ""
+              : state.activeChapterId;
+          const nextPage =
+            state.activeNotebookId === id
+              ? state.pages.find(
+                  (p) => p.chapterId === nextChapter && !p.isArchived,
+                )?.pageId || ""
+              : state.activePageId;
+
+          return {
+            notebooks: updatedNotebooks,
+            activeNotebookId: nextActiveNb,
+            activeChapterId: nextChapter,
+            activePageId: nextPage,
+          };
+        });
       },
 
       restoreNotebook: (id) => {
