@@ -19,7 +19,7 @@ export const quickNoteTools = [
   {
     name: "quick_notes_get_vault_status",
     description:
-      "Retrieve safe metadata status for the user's end-to-end encrypted Quick Notes vault (never returns wrapped keys, salts, passwords, or recovery keys).",
+      "Retrieve safe metadata status for the user's end-to-end encrypted Jot vault (never returns wrapped keys, salts, passwords, or recovery keys).",
     parameters: z.object({}),
     execute: async (_args: {}, context: any) => {
       const userId = requireUserId(context);
@@ -40,9 +40,7 @@ export const quickNoteTools = [
           2,
         );
       } catch (error: any) {
-        throw new UserError(
-          error.message || "Failed to get quick notes vault status",
-        );
+        throw new UserError(error.message || "Failed to get Jot vault status");
       }
     },
   },
@@ -50,7 +48,7 @@ export const quickNoteTools = [
   {
     name: "quick_notes_list_notes",
     description:
-      "List all end-to-end encrypted Quick Note ciphertext envelopes for the authenticated user.",
+      "List all end-to-end encrypted Jot ciphertext envelopes for the authenticated user.",
     parameters: z.object({}),
     execute: async (_args: {}, context: any) => {
       const userId = requireUserId(context);
@@ -58,7 +56,7 @@ export const quickNoteTools = [
         const result = await quickNoteService.listNotes(userId);
         return JSON.stringify(result, null, 2);
       } catch (error: any) {
-        throw new UserError(error.message || "Failed to list quick notes");
+        throw new UserError(error.message || "Failed to list Jot notes");
       }
     },
   },
@@ -66,12 +64,12 @@ export const quickNoteTools = [
   {
     name: "quick_notes_get_note_by_id",
     description:
-      "Retrieve a single end-to-end encrypted Quick Note ciphertext envelope by noteId.",
+      "Retrieve a single end-to-end encrypted Jot ciphertext envelope by noteId.",
     parameters: z.object({
       noteId: z
         .string()
         .uuid()
-        .describe("Unique identifier of the encrypted quick note"),
+        .describe("Unique identifier of the encrypted Jot note"),
     }),
     execute: async (args: { noteId: string }, context: any) => {
       const userId = requireUserId(context);
@@ -79,7 +77,7 @@ export const quickNoteTools = [
         const result = await quickNoteService.getNoteById(args.noteId, userId);
         return JSON.stringify(result, null, 2);
       } catch (error: any) {
-        throw new UserError(error.message || "Failed to get quick note");
+        throw new UserError(error.message || "Failed to get Jot note");
       }
     },
   },
@@ -87,7 +85,7 @@ export const quickNoteTools = [
   {
     name: "quick_notes_create_note",
     description:
-      "Store a new client-encrypted Quick Note envelope (AES-256-GCM base64 ciphertext fields with fresh IVs). Never pass plaintext.",
+      "Store a new client-encrypted Jot envelope (AES-256-GCM base64 ciphertext fields with fresh IVs). Never pass plaintext.",
     parameters: z.object({
       encryptedTitle: z
         .string()
@@ -139,7 +137,7 @@ export const quickNoteTools = [
         const result = await quickNoteService.createNote(userId, args);
         return JSON.stringify(result, null, 2);
       } catch (error: any) {
-        throw new UserError(error.message || "Failed to create quick note");
+        throw new UserError(error.message || "Failed to create Jot note");
       }
     },
   },
@@ -147,12 +145,12 @@ export const quickNoteTools = [
   {
     name: "quick_notes_update_note",
     description:
-      "Update an existing client-encrypted Quick Note envelope by noteId. Must provide fresh IVs for every field (server rejects reused IVs). Never pass plaintext.",
+      "Update an existing client-encrypted Jot envelope by noteId. Must provide fresh IVs for every field (server rejects reused IVs). Never pass plaintext.",
     parameters: z.object({
       noteId: z
         .string()
         .uuid()
-        .describe("Unique identifier of the encrypted quick note to update"),
+        .describe("Unique identifier of the encrypted Jot note to update"),
       encryptedTitle: z
         .string()
         .min(1)
@@ -208,19 +206,19 @@ export const quickNoteTools = [
         const result = await quickNoteService.updateNote(userId, args);
         return JSON.stringify(result, null, 2);
       } catch (error: any) {
-        throw new UserError(error.message || "Failed to update quick note");
+        throw new UserError(error.message || "Failed to update Jot note");
       }
     },
   },
 
   {
     name: "quick_notes_delete_note",
-    description: "Permanently delete an encrypted Quick Note by noteId.",
+    description: "Permanently delete an encrypted Jot note by noteId.",
     parameters: z.object({
       noteId: z
         .string()
         .uuid()
-        .describe("Unique identifier of the encrypted quick note to delete"),
+        .describe("Unique identifier of the encrypted Jot note to delete"),
     }),
     execute: async (args: { noteId: string }, context: any) => {
       const userId = requireUserId(context);
@@ -228,7 +226,7 @@ export const quickNoteTools = [
         const result = await quickNoteService.deleteNote(args.noteId, userId);
         return JSON.stringify(result);
       } catch (error: any) {
-        throw new UserError(error.message || "Failed to delete quick note");
+        throw new UserError(error.message || "Failed to delete Jot note");
       }
     },
   },

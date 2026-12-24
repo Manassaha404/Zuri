@@ -163,7 +163,7 @@ export class QuickNoteService {
       .where(and(eq(quickNotes.noteId, noteId), eq(quickNotes.userId, userId)));
 
     if (!note) {
-      throw new AppError("NOT_FOUND", "Quick note not found.");
+      throw new AppError("NOT_FOUND", "Jot note not found.");
     }
     return note;
   }
@@ -259,7 +259,7 @@ export class QuickNoteService {
       .returning({ noteId: quickNotes.noteId });
 
     if (!deleted) {
-      throw new AppError("NOT_FOUND", "Quick note not found.");
+      throw new AppError("NOT_FOUND", "Jot note not found.");
     }
 
     return { success: true, noteId: deleted.noteId };

@@ -304,7 +304,7 @@ export default function DashboardPage() {
                 {activeFeature === "files"
                   ? "File Dock"
                   : activeFeature === "quick-notes"
-                    ? "Quick Notes"
+                    ? "Jot"
                     : activeFeature === "links"
                       ? "Links"
                       : activeFeature}

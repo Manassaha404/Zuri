@@ -79,7 +79,7 @@ export function QuickNoteVaultSetup({
               Create your encrypted vault
             </h2>
             <p className="text-xs text-[var(--m)] mt-1 leading-relaxed">
-              Set a dedicated vault password to protect your Quick Notes with
+              Set a dedicated vault password to protect your Jot notes with
               browser-side AES-256-GCM encryption.
             </p>
           </div>

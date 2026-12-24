@@ -110,7 +110,7 @@ export function QuickNoteVaultUnlock({
             <Lock size={22} />
           </div>
           <h2 className="text-lg font-semibold tracking-[-0.025em] text-[var(--i)]">
-            {mode === "password" ? "Unlock Quick Notes" : "Recover your vault"}
+            {mode === "password" ? "Unlock Jot" : "Recover your vault"}
           </h2>
           <p className="text-xs text-[var(--m)] mt-1">
             {mode === "password"

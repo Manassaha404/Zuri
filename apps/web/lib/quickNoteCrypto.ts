@@ -445,8 +445,8 @@ export function evaluatePasswordStrength(password: string): {
 export function downloadRecoveryKeyFile(recoveryKey: string): void {
   const timestamp = new Date().toISOString();
   const content = [
-    "Zuri Quick Notes — Encrypted Vault Recovery Key",
-    "================================================",
+    "Zuri Jot — Encrypted Vault Recovery Key",
+    "=========================================",
     "",
     `Generated: ${timestamp}`,
     "",
@@ -455,9 +455,9 @@ export function downloadRecoveryKeyFile(recoveryKey: string): void {
     "",
     "IMPORTANT WARNING:",
     "- Store this file in a safe, offline location.",
-    "- This key is the ONLY way to recover your encrypted Quick Notes if you forget your vault password.",
+    "- This key is the ONLY way to recover your encrypted Jot notes if you forget your vault password.",
     "- Zuri uses zero-knowledge end-to-end encryption and cannot reset or recover your password or this key.",
-    "- Anyone with access to this key and your account can decrypt your Quick Notes.",
+    "- Anyone with access to this key and your account can decrypt your Jot notes.",
     "",
   ].join("\n");
 
@@ -465,7 +465,7 @@ export function downloadRecoveryKeyFile(recoveryKey: string): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = "zuri-quick-notes-recovery-key.txt";
+  anchor.download = "zuri-jot-recovery-key.txt";
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);

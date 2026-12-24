@@ -84,8 +84,8 @@ const SIDEBAR_FEATURES: Array<{
   },
   {
     id: "quick-notes",
-    label: "Quick Notes",
-    title: "Encrypted Quick Notes Vault",
+    label: "Jot",
+    title: "Encrypted Jot Vault",
     icon: Lock,
     colorClass: "text-[#0ea5e9]",
   },

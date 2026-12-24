@@ -96,7 +96,7 @@ export function QuickNotesWorkspace() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.03em] text-[var(--i)] truncate">
-                Quick Notes
+                Jot
               </h1>
               <span className="badge-pill inline-flex items-center gap-1.5 bg-[var(--s)] text-[var(--m)] border border-[var(--h)]">
                 <ShieldCheck size={12} className="text-[#0ea5e9]" />
@@ -278,7 +278,7 @@ export function QuickNotesWorkspace() {
                   <p className="text-xs text-[var(--m)] leading-relaxed">
                     {searchQuery || selectedTag
                       ? "Try adjusting your search query or clearing the active tag filter."
-                      : "Create your first Quick Note. Everything is encrypted in your browser before leaving your device."}
+                      : "Create your first Jot note. Everything is encrypted in your browser before leaving your device."}
                   </p>
                 </div>
                 {searchQuery || selectedTag ? (

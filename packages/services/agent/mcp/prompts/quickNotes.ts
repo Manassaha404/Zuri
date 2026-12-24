@@ -1,7 +1,7 @@
 import { type InputPrompt, FastMCP } from "fastmcp";
 
-export const QUICK_NOTES_GUIDELINES_PROMPT = `# Quick Notes (End-to-End Encrypted Vault) Guidelines
-Comprehensive guide for interacting with the zero-knowledge encrypted Quick Notes vault via MCP tools.
+export const QUICK_NOTES_GUIDELINES_PROMPT = `# Jot (End-to-End Encrypted Vault) Guidelines
+Comprehensive guide for interacting with the zero-knowledge encrypted Jot vault via MCP tools.
 
 ## 1. Zero-Knowledge E2EE Architecture
 1. Client-Side Encryption: Titles, content, and tags are ALL encrypted in the browser with AES-256-GCM before reaching the server.
@@ -27,7 +27,7 @@ export const quickNotePrompts: InputPrompt[] = [
   {
     name: "quick_notes_guidelines",
     description:
-      "Guidelines and zero-knowledge E2EE security rules for interacting with the Quick Notes encrypted vault.",
+      "Guidelines and zero-knowledge E2EE security rules for interacting with the Jot encrypted vault.",
     load: async () => QUICK_NOTES_GUIDELINES_PROMPT,
   },
 ];
