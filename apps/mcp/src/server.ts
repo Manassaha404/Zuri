@@ -14,6 +14,8 @@ import { registerProjectTools } from "@repo/services/agent/mcp/tools/project";
 import { registerTaskTools } from "@repo/services/agent/mcp/tools/task";
 import { registerContactTools } from "@repo/services/agent/mcp/tools/contact";
 import { registerFitnessTools } from "@repo/services/agent/mcp/tools/fitness";
+import { registerQuickNoteTools } from "@repo/services/agent/mcp/tools/quickNote";
+import { registerLinkTools } from "@repo/services/agent/mcp/tools/link";
 import { registerNotePrompts } from "@repo/services/agent/mcp/prompts/notes";
 import { registerHabitPrompts } from "@repo/services/agent/mcp/prompts/habits";
 import { registerExpensePrompts } from "@repo/services/agent/mcp/prompts/expenses";
@@ -23,6 +25,8 @@ import { registerProjectPrompts } from "@repo/services/agent/mcp/prompts/project
 import { registerTaskPrompts } from "@repo/services/agent/mcp/prompts/tasks";
 import { registerContactPrompts } from "@repo/services/agent/mcp/prompts/contacts";
 import { registerFitnessPrompts } from "@repo/services/agent/mcp/prompts/fitness";
+import { registerQuickNotePrompts } from "@repo/services/agent/mcp/prompts/quickNotes";
+import { registerLinkPrompts } from "@repo/services/agent/mcp/prompts/links";
 import { oauthRoutes } from "./routes/oauth";
 import { authRoutes } from "./routes/auth";
 import logger from "@repo/logger/logger";
@@ -191,6 +195,8 @@ registerProjectTools(mcpServer);
 registerTaskTools(mcpServer);
 registerContactTools(mcpServer);
 registerFitnessTools(mcpServer);
+registerQuickNoteTools(mcpServer);
+registerLinkTools(mcpServer);
 
 // Register prompts
 registerNotePrompts(mcpServer);
@@ -202,6 +208,8 @@ registerProjectPrompts(mcpServer);
 registerTaskPrompts(mcpServer);
 registerContactPrompts(mcpServer);
 registerFitnessPrompts(mcpServer);
+registerQuickNotePrompts(mcpServer);
+registerLinkPrompts(mcpServer);
 
 const app = mcpServer.getApp();
 app.use("*", async (c, next) => {

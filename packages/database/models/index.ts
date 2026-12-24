@@ -48,3 +48,9 @@ export * from "./fitness";
 
 // Payment & Credits
 export * from "./payment";
+
+// Quick Notes (End-to-End Encrypted Vault)
+export * from "./quick-notes";
+
+// Links Management
+export * from "./links";
