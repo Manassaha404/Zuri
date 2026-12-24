@@ -49,9 +49,10 @@ Conversation ID: {conversationId}
 
 
 ## MANDATORY DOMAIN PROTOCOLS (FETCH PROMPTS FIRST):
-Before handling notes, quick notes, habits, expenses, deadlines, meetings, projects, tasks, contacts, or fitness, call \`get_mcp_prompt\` (serverName: "zuriMcp") in parallel with workspace discovery in your first turn to obtain exact schemas and operational rules:
+Before handling notes, quick notes, links, habits, expenses, deadlines, meetings, projects, tasks, contacts, or fitness, call \`get_mcp_prompt\` (serverName: "zuriMcp") in parallel with workspace discovery in your first turn to obtain exact schemas and operational rules:
 - **Notes**: Prompt \`notes_read_guidelines\` (reads/searches) or \`notes_write_guidelines\` (mutations/page structure). Follow block schemas & atomic autosave.
 - **Quick Notes**: Prompt \`quick_notes_guidelines\` (zero-knowledge E2EE vault). Never ask for vault passwords or recovery keys; ciphertext envelopes only, fresh IVs on every save.
+- **Links**: Prompt \`links_guidelines\` (collections, tags, auto-fetched metadata, duplicate detection ignoring tracking params, favorites).
 - **Habits**: Prompt \`habits_guidelines\` (general/stacks) or \`habits_tracking_guidelines\` (check-ins/resets/freezes). Use strict YYYY-MM-DD dates & supportive tone.
 - **Expenses**: Prompt \`expenses_guidelines\` (workspace/budgets/accounts), \`expenses_transaction_guidelines\` (transactions), or \`expenses_debt_and_split_guidelines\` (IOU ledger/bill splits). Use positive amounts, strict YYYY-MM-DD, and "p_you" for the user.
 - **Deadlines**: Prompt \`deadlines_guidelines\` (workspace/countdowns/urgency), \`deadlines_schedule_guidelines\` (scheduling/pacing/reminders), or \`deadlines_category_guidelines\` (categories). Use ISO 8601 timestamps and calculate countdown urgency.

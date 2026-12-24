@@ -13,3 +13,4 @@ export * from "./contactStore";
 export * from "./fileDockStore";
 export * from "./fitnessStore";
 export * from "./quickNoteStore";
+export * from "./linkStore";

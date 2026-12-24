@@ -42,6 +42,10 @@ const QuickNotesWorkspace = dynamic(
   () => import("@/components/quick-notes").then((m) => m.QuickNotesWorkspace),
   { ssr: false, loading: WorkspaceLoader },
 );
+const LinksWorkspace = dynamic(
+  () => import("@/components/links").then((m) => m.LinksWorkspace),
+  { ssr: false, loading: WorkspaceLoader },
+);
 const HabitsWorkspace = dynamic(
   () =>
     import("@/components/habits/HabitsWorkspace").then(
@@ -301,7 +305,9 @@ export default function DashboardPage() {
                   ? "File Dock"
                   : activeFeature === "quick-notes"
                     ? "Quick Notes"
-                    : activeFeature}
+                    : activeFeature === "links"
+                      ? "Links"
+                      : activeFeature}
               </span>
             </div>
             {activeFeature === "notes" ? (
@@ -309,6 +315,7 @@ export default function DashboardPage() {
             ) : (
               <div className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden styled-scrollbar">
                 {activeFeature === "quick-notes" && <QuickNotesWorkspace />}
+                {activeFeature === "links" && <LinksWorkspace />}
                 {activeFeature === "habits" && <HabitsWorkspace />}
                 {activeFeature === "expenses" && <ExpensesWorkspace />}
                 {activeFeature === "deadlines" && <DeadlinesWorkspace />}

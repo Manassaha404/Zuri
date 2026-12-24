@@ -16,6 +16,7 @@ import { fileDockRouter } from "./routes/file-dock/route";
 import { fitnessRouter } from "./routes/fitness/route";
 import { paymentRouter } from "./routes/payment/route";
 import { quickNotesRouter } from "./routes/quick-notes/route";
+import { linksRouter } from "./routes/links/route";
 
 export const serverRouter = router({
   health: healthRouter,
@@ -34,6 +35,7 @@ export const serverRouter = router({
   fitness: fitnessRouter,
   payment: paymentRouter,
   quickNotes: quickNotesRouter,
+  links: linksRouter,
 });
 
 export { createContext } from "./context";
