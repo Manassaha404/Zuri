@@ -38,6 +38,10 @@ const NotesWorkspace = dynamic(
     import("@/components/notes/NotesWorkspace").then((m) => m.NotesWorkspace),
   { ssr: false, loading: WorkspaceLoader },
 );
+const QuickNotesWorkspace = dynamic(
+  () => import("@/components/quick-notes").then((m) => m.QuickNotesWorkspace),
+  { ssr: false, loading: WorkspaceLoader },
+);
 const HabitsWorkspace = dynamic(
   () =>
     import("@/components/habits/HabitsWorkspace").then(
@@ -293,13 +297,18 @@ export default function DashboardPage() {
                 <span>Menu</span>
               </button>
               <span className="text-xs font-semibold capitalize text-[var(--m)] truncate">
-                {activeFeature === "files" ? "File Dock" : activeFeature}
+                {activeFeature === "files"
+                  ? "File Dock"
+                  : activeFeature === "quick-notes"
+                    ? "Quick Notes"
+                    : activeFeature}
               </span>
             </div>
             {activeFeature === "notes" ? (
               <NotesWorkspace embedded />
             ) : (
               <div className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden styled-scrollbar">
+                {activeFeature === "quick-notes" && <QuickNotesWorkspace />}
                 {activeFeature === "habits" && <HabitsWorkspace />}
                 {activeFeature === "expenses" && <ExpensesWorkspace />}
                 {activeFeature === "deadlines" && <DeadlinesWorkspace />}

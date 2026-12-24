@@ -14,6 +14,7 @@ import {
   HardDrive,
   HelpCircle,
   Kanban,
+  Lock,
   LogOut,
   Moon,
   PanelLeft,
@@ -52,6 +53,7 @@ import { ZuriLogo } from "@/components/ui/avatar-logo/ZuriLogo";
 
 export type SidebarFeatureId =
   | "notes"
+  | "quick-notes"
   | "habits"
   | "expenses"
   | "deadlines"
@@ -77,6 +79,13 @@ const SIDEBAR_FEATURES: Array<{
     title: "Notes & Documentation Workspace",
     icon: BookOpen,
     colorClass: "text-[#10b981]",
+  },
+  {
+    id: "quick-notes",
+    label: "Quick Notes",
+    title: "Encrypted Quick Notes Vault",
+    icon: Lock,
+    colorClass: "text-[#0ea5e9]",
   },
   {
     id: "habits",
